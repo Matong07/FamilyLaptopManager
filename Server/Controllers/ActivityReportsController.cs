@@ -7,6 +7,7 @@ using FamilyLaptopManager.Server.Security;
 using FamilyLaptopManager.Shared.DTOs;
 using FamilyLaptopManager.Shared.Enums;
 using FamilyLaptopManager.Shared.Interfaces;
+using FamilyLaptopManager.Shared.Reporting;
 using FamilyLaptopManager.Shared.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -254,6 +255,59 @@ public sealed class ActivityReportsController(
             DateTimeOffset.UtcNow);
 
         return Ok(ApiResponse<ActivityReportSummaryDto>.Ok(summary));
+    }
+
+    /// <summary>
+    /// Xuất toàn bộ lịch sử mở/tắt máy, duyệt web, cảnh báo đỏ đen, ứng dụng đã mở, tải xuống &amp; nhật ký thành 1 chuỗi văn bản .txt.
+    /// </summary>
+    [HttpGet("reports/export-txt")]
+    [Authorize(Policy = AuthConstants.PolicyAdminOnly)]
+    public async Task<ActionResult<ApiResponse<string>>> ExportConsolidatedTxt(
+        [FromQuery] Guid? deviceId,
+        [FromQuery] int days = 30,
+        CancellationToken cancellationToken = default)
+    {
+        var summaryRes = await GetActivityReport(deviceId, days, cancellationToken);
+        if (summaryRes.Result is not OkObjectResult okSummary ||
+            okSummary.Value is not ApiResponse<ActivityReportSummaryDto> summaryApi ||
+            !summaryApi.Success || summaryApi.Data is null)
+        {
+            return BadRequest(ApiResponse<string>.Fail("Không tổng hợp được dữ liệu báo cáo hoạt động.", "REPORT_FAILED"));
+        }
+
+        var activity = summaryApi.Data;
+        var targetId = activity.DeviceId;
+        var clampedDays = Math.Clamp(days, 1, 90);
+        var sinceUtc = DateTimeOffset.UtcNow.AddDays(-clampedDays);
+
+        var deviceName = await dbContext.PairedDevices.AsNoTracking()
+            .Where(d => d.Id == targetId)
+            .Select(d => d.DeviceName)
+            .FirstOrDefaultAsync(cancellationToken) ?? "Client";
+
+        var webRecords = await dbContext.WebVisitRecords.AsNoTracking()
+            .Where(v => v.DeviceId == targetId && v.VisitedAtUtc >= sinceUtc)
+            .OrderByDescending(v => v.VisitedAtUtc)
+            .Take(300)
+            .Select(v => new WebVisitRecordDto(
+                v.Id, v.DeviceId, v.BrowserName, v.Domain, v.SafeUrl, v.PageTitle,
+                v.VisitCount, v.VisitedAtUtc, v.IsFlaggedGambling, v.FlagReason, v.Source))
+            .ToListAsync(cancellationToken);
+
+        var alerts = webRecords.Where(v => v.IsFlaggedGambling).ToList();
+        var uniqueDomains = webRecords.Select(v => v.Domain).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        var webSummary = new WebSafetySummaryDto(targetId, clampedDays, webRecords.Count, alerts.Count, uniqueDomains, alerts, webRecords);
+
+        var auditLogs = await dbContext.AuditLogs.AsNoTracking()
+            .Where(l => l.TimestampUtc >= sinceUtc)
+            .OrderByDescending(l => l.TimestampUtc)
+            .Take(60)
+            .Select(l => new AuditLogDto(
+                l.Id, l.EventType, l.Status, l.ActorName, l.DeviceId, l.Summary, l.Details, l.SourceIp, l.TimestampUtc))
+            .ToListAsync(cancellationToken);
+
+        var text = ConsolidatedReportFormatter.BuildTextReport(deviceName, clampedDays, activity, webSummary, auditLogs);
+        return Ok(ApiResponse<string>.Ok(text, "Đã tổng hợp báo cáo văn bản .txt."));
     }
 
     /// <summary>

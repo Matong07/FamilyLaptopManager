@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
+using System.Text;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -14,6 +16,7 @@ using FamilyLaptopManager.Shared.DTOs;
 using FamilyLaptopManager.Shared.Enums;
 using FamilyLaptopManager.Shared.Interfaces;
 using FamilyLaptopManager.Shared.Network;
+using FamilyLaptopManager.Shared.Reporting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -38,6 +41,8 @@ public sealed class MainWindowViewModel : ObservableObject
     private readonly NetworkOptions _networkOptions;
     private readonly ILogger<MainWindowViewModel> _logger;
     private readonly DispatcherTimer _autoRefreshTimer;
+    private readonly DispatcherTimer _autoExportTxtTimer;
+    private readonly string _defaultTxtReportPath;
 
     private NavigationItem _selectedItem;
     private string _radminStatusText = "Đang kiểm tra...";
@@ -159,6 +164,10 @@ public sealed class MainWindowViewModel : ObservableObject
     private string _webCustomKeywordsText = string.Empty;
     private string _webPolicyStatusMessage = "Chính sách An toàn Web áp dụng minh bạch trên Client (không đọc mật khẩu/cookie).";
 
+    // v1.7.0 Consolidated .txt Report Export
+    private bool _autoExportTxtEnabled = true;
+    private string _txtReportStatusMessage = string.Empty;
+
     private SavedConnectionProfile _profile = new();
 
     public MainWindowViewModel(
@@ -251,6 +260,8 @@ public sealed class MainWindowViewModel : ObservableObject
         RefreshUsageReportCommand = new RelayCommand(async () => await RefreshUsageReportAsync(), () => !IsBusy);
         RefreshWebSafetyCommand = new RelayCommand(async () => await RefreshWebSafetyAsync(), () => !IsBusy);
         SaveWebSafetyPolicyCommand = new RelayCommand(async () => await SaveWebSafetyPolicyAsync(), () => !IsBusy);
+        ExportAndOpenTxtReportCommand = new RelayCommand(async () => await ExportConsolidatedTxtAsync(openAfterSave: true), () => !IsBusy);
+        SaveTxtReportAsCommand = new RelayCommand(async () => await SaveTxtReportAsAsync(), () => !IsBusy);
 
         RefreshAuditLogsCommand = new RelayCommand(async () => await RefreshAuditLogsAsync(), () => !IsBusy);
 
@@ -272,6 +283,13 @@ public sealed class MainWindowViewModel : ObservableObject
         EndSupportSessionCommand = new RelayCommand(async () => await EndSupportSessionAsync(), () => !IsBusy && (SelectedSupportRequest is not null || HasActiveSupportSession));
         OpenRemoteControlWindowCommand = new RelayCommand(OpenRemoteControlWindow, () => HasActiveSupportSession || SupportScreenImage is not null);
 
+        var docsDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            "FamilyLaptopManager");
+        Directory.CreateDirectory(docsDir);
+        _defaultTxtReportPath = Path.Combine(docsDir, "NhatKy_SuDung_Client.txt");
+        _txtReportStatusMessage = $"File nhật ký tự động: {_defaultTxtReportPath}";
+
         _autoRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         _autoRefreshTimer.Tick += async (_, _) =>
         {
@@ -280,6 +298,16 @@ public sealed class MainWindowViewModel : ObservableObject
                 await RefreshDashboardAsync();
             }
         };
+
+        _autoExportTxtTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+        _autoExportTxtTimer.Tick += async (_, _) =>
+        {
+            if (AutoExportTxtEnabled && !IsBusy)
+            {
+                await ExportConsolidatedTxtAsync(openAfterSave: false, silent: true);
+            }
+        };
+        _autoExportTxtTimer.Start();
 
         WireRealtimeEvents();
         RefreshNetworkInfo();
@@ -514,6 +542,9 @@ public sealed class MainWindowViewModel : ObservableObject
     public string WebBlockedDomainsText { get => _webBlockedDomainsText; set => SetProperty(ref _webBlockedDomainsText, value); }
     public string WebCustomKeywordsText { get => _webCustomKeywordsText; set => SetProperty(ref _webCustomKeywordsText, value); }
     public string WebPolicyStatusMessage { get => _webPolicyStatusMessage; private set => SetProperty(ref _webPolicyStatusMessage, value); }
+    public bool AutoExportTxtEnabled { get => _autoExportTxtEnabled; set => SetProperty(ref _autoExportTxtEnabled, value); }
+    public string TxtReportStatusMessage { get => _txtReportStatusMessage; private set => SetProperty(ref _txtReportStatusMessage, value); }
+    public string DefaultTxtReportPath => _defaultTxtReportPath;
 
     public DeviceInfoDto? SelectedDevice
     {
@@ -573,6 +604,8 @@ public sealed class MainWindowViewModel : ObservableObject
     public ICommand RefreshUsageReportCommand { get; }
     public ICommand RefreshWebSafetyCommand { get; }
     public ICommand SaveWebSafetyPolicyCommand { get; }
+    public ICommand ExportAndOpenTxtReportCommand { get; }
+    public ICommand SaveTxtReportAsCommand { get; }
     public ICommand RefreshAuditLogsCommand { get; }
     public ICommand SaveScreenTimePolicyCommand { get; }
     public ICommand PauseScreenTimeCommand { get; }
@@ -743,6 +776,10 @@ public sealed class MainWindowViewModel : ObservableObject
             await ResolveTargetClientDeviceIdAsync();
             // Tự kết nối SignalR ngay khi mở Admin nếu đã từng ghép nối, để nhận khung hình hỗ trợ & sự kiện tức thì.
             await EnsureRealtimeConnectedAsync();
+            if (AutoExportTxtEnabled)
+            {
+                _ = ExportConsolidatedTxtAsync(openAfterSave: false, silent: true);
+            }
         }
     }
 
@@ -1180,6 +1217,122 @@ public sealed class MainWindowViewModel : ObservableObject
                 : $"Lưu chính sách thất bại: {resp.Message}";
         }
         finally { IsBusy = false; }
+    }
+
+    private async Task<string?> FetchConsolidatedTxtContentAsync(int days)
+    {
+        var targetId = await ResolveTargetClientDeviceIdAsync();
+        if (!targetId.HasValue) return null;
+
+        var clampedDays = Math.Clamp(days, 1, 90);
+        // Ưu tiên gọi API tổng hợp mới trên Server v1.7.0+
+        var serverTxt = await _networkService.GetAsync<string>($"/api/reports/export-txt?deviceId={targetId.Value}&days={clampedDays}");
+        if (serverTxt.Success && !string.IsNullOrWhiteSpace(serverTxt.Data))
+        {
+            return serverTxt.Data;
+        }
+
+        // Tương thích ngược với Server cũ hơn (v1.6.x): tự gom từ các endpoint hiện có và định dạng y hệt!
+        var fromUtcIso = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddDays(-clampedDays).ToString("O"));
+        var actResp = await _networkService.GetAsync<ActivityReportSummaryDto>($"/api/activity/report?deviceId={targetId.Value}&days={clampedDays}");
+        var webResp = await _networkService.GetAsync<WebSafetySummaryDto>($"/api/web-safety/summary/{targetId.Value}?days={clampedDays}");
+        var logResp = await _networkService.GetAsync<IReadOnlyList<AuditLogDto>>($"/api/audit-logs?limit=60&fromUtc={fromUtcIso}");
+
+        if (!actResp.Success && !webResp.Success && !logResp.Success)
+        {
+            return null;
+        }
+
+        var displayName = SelectedDevice?.DeviceName ?? RemoteDeviceName;
+        return ConsolidatedReportFormatter.BuildTextReport(
+            displayName,
+            clampedDays,
+            actResp.Success ? actResp.Data : null,
+            webResp.Success ? webResp.Data : null,
+            logResp.Success ? logResp.Data : null);
+    }
+
+    private async Task ExportConsolidatedTxtAsync(bool openAfterSave, bool silent = false)
+    {
+        if (!silent) IsBusy = true;
+        try
+        {
+            var days = Math.Max(ReportDaysFilter, WebDaysFilter);
+            var content = await FetchConsolidatedTxtContentAsync(days);
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                if (!silent)
+                {
+                    TxtReportStatusMessage = "Chưa lấy được dữ liệu từ máy Client để ghi file .txt (kiểm tra kết nối Radmin VPN).";
+                }
+                return;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(_defaultTxtReportPath)!);
+            // UTF-8 kèm BOM để mở bằng Notepad trên Windows hiển thị tiếng Việt có dấu hoàn hảo
+            await File.WriteAllTextAsync(_defaultTxtReportPath, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+
+            RunOnUiThread(() =>
+                TxtReportStatusMessage = $"Đã cập nhật file .txt lúc {DateTime.Now:HH:mm:ss} → {_defaultTxtReportPath}");
+
+            if (openAfterSave)
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = _defaultTxtReportPath,
+                    UseShellExecute = true
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!silent)
+            {
+                TxtReportStatusMessage = $"Lỗi ghi/mở file .txt: {ex.Message}";
+            }
+        }
+        finally
+        {
+            if (!silent) IsBusy = false;
+        }
+    }
+
+    private async Task SaveTxtReportAsAsync()
+    {
+        IsBusy = true;
+        try
+        {
+            var days = Math.Max(ReportDaysFilter, WebDaysFilter);
+            var content = await FetchConsolidatedTxtContentAsync(days);
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                TxtReportStatusMessage = "Chưa lấy được dữ liệu từ Client để lưu bản sao .txt.";
+                return;
+            }
+
+            var dlg = new SaveFileDialog
+            {
+                Title = "Lưu báo cáo sử dụng tổng hợp (.txt)",
+                Filter = "Tệp văn bản (*.txt)|*.txt",
+                FileName = $"NhatKy_Client_{DateTime.Now:yyyyMMdd_HHmm}.txt",
+                InitialDirectory = Path.GetDirectoryName(_defaultTxtReportPath)
+            };
+
+            if (dlg.ShowDialog() == true)
+            {
+                await File.WriteAllTextAsync(dlg.FileName, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+                TxtReportStatusMessage = $"Đã lưu bản sao .txt thành công: {dlg.FileName}";
+                Process.Start(new ProcessStartInfo { FileName = dlg.FileName, UseShellExecute = true });
+            }
+        }
+        catch (Exception ex)
+        {
+            TxtReportStatusMessage = $"Lỗi lưu bản sao .txt: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     private async Task RefreshAuditLogsAsync()

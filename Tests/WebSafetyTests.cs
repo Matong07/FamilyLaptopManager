@@ -8,6 +8,7 @@ using FamilyLaptopManager.Server.Services;
 using FamilyLaptopManager.Shared.DTOs;
 using FamilyLaptopManager.Shared.Enums;
 using FamilyLaptopManager.Shared.Policies;
+using FamilyLaptopManager.Shared.Reporting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
@@ -137,6 +138,44 @@ public sealed class WebSafetyTests : IDisposable
         Assert.Contains(summary.GamblingAlerts, a => a.Domain == "sunwin.vin" && a.Source == "DnsCache");
         Assert.DoesNotContain(summary.RecentVisits, v => v.SafeUrl.Contains("secret123"));
         Assert.DoesNotContain(summary.RecentVisits, v => v.Domain == "microsoft.com");
+    }
+
+    [Fact]
+    public void ConsolidatedReportFormatter_ProducesCompleteVietnameseTxtReportWithoutSecrets()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var activity = new ActivityReportSummaryDto(
+            _clientId,
+            TotalMinutesToday: 95,
+            TotalHoursToday: 1.58,
+            TotalMinutesInRange: 240,
+            TotalHoursInRange: 4.0,
+            Sessions: [new DeviceSessionRecordDto(Guid.NewGuid(), _clientId, now.AddHours(-3), now.AddHours(-2), now.AddHours(-1), 60, "SystemShutdown")],
+            AppUsages: [new AppUsageRecordDto(Guid.NewGuid(), _clientId, "2026-12-31", "browser", "Cốc Cốc", now.AddHours(-2), now.AddHours(-1), 45.5, 2)],
+            Downloads: [new DownloadActivityRecordDto(Guid.NewGuid(), _clientId, "bai-tap.pdf", ".pdf", 524288, now.AddMinutes(-30))],
+            GeneratedAtUtc: now);
+
+        var web = new WebSafetySummaryDto(
+            _clientId, 7, 2, 1, 2,
+            GamblingAlerts: [new WebVisitRecordDto(Guid.NewGuid(), _clientId, "Cốc Cốc", "kubet88.com", "https://kubet88.com/", "Kubet", 1, now.AddMinutes(-15), true, "Nghi ngờ web đỏ đen", "BrowserHistory")],
+            RecentVisits: [new WebVisitRecordDto(Guid.NewGuid(), _clientId, "Cốc Cốc", "kubet88.com", "https://kubet88.com/", "Kubet", 1, now.AddMinutes(-15), true, "Nghi ngờ web đỏ đen", "BrowserHistory")]);
+
+        var logs = new List<AuditLogDto>
+        {
+            new(Guid.NewGuid(), AuditEventType.SettingsUpdated, AuditStatus.Success, "ADMIN", _clientId, "Cập nhật chính sách Bearer topsecret123", null, "26.10.0.10", now)
+        };
+
+        var txt = ConsolidatedReportFormatter.BuildTextReport("Laptop Em Minh", 7, activity, web, logs);
+
+        Assert.Contains("Laptop Em Minh", txt);
+        Assert.Contains("[1] LỊCH SỬ MỞ MÁY / TẮT MÁY", txt);
+        Assert.Contains("[2] CẢNH BÁO WEB ĐỎ ĐEN", txt);
+        Assert.Contains("[3] LỊCH SỬ DUYỆT WEB", txt);
+        Assert.Contains("[4] CÁC ỨNG DỤNG ĐÃ MỞ", txt);
+        Assert.Contains("Cốc Cốc", txt);
+        Assert.Contains("kubet88.com", txt);
+        Assert.Contains("bai-tap.pdf", txt);
+        Assert.DoesNotContain("topsecret123", txt);
     }
 
     private WebSafetyController CreateController(Guid deviceId, DeviceRole role, string name)
