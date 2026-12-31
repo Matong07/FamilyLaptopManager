@@ -150,11 +150,24 @@ public sealed class AcceptanceEndToEndTests : IAsyncLifetime
         clientNetwork.SetAccessToken(clientPaired.Data.AccessToken);
 
         // =========================================================================
-        // 5. ADMIN AUTHORITY + TELEMETRY THẬT + BẢO MẬT + PHÂN QUYỀN CLIENT
+        // 5. ADMIN AUTHORITY + ĐỔI TÊN THIẾT BỊ + TELEMETRY THẬT + BẢO MẬT + PHÂN QUYỀN
         // =========================================================================
+        var renameResp = await adminNetwork.PostAsync<RenameDeviceRequestDto, DeviceInfoDto>(
+            $"/api/devices/{clientId}/rename",
+            new RenameDeviceRequestDto("Laptop Em Minh"));
+        Assert.True(renameResp.Success, renameResp.Message);
+        Assert.Equal("Laptop Em Minh", renameResp.Data!.DeviceName);
+
+        // Client KHÔNG được tự đổi tên thiết bị -> 403 FORBIDDEN
+        var clientTryRename = await clientNetwork.PostAsync<RenameDeviceRequestDto, DeviceInfoDto>(
+            $"/api/devices/{clientId}/rename",
+            new RenameDeviceRequestDto("TuDoiTen"));
+        Assert.False(clientTryRename.Success);
+        Assert.Equal("FORBIDDEN", clientTryRename.ErrorCode);
+
         var telemetry = await adminNetwork.GetAsync<DeviceDashboardSnapshotDto>("/api/telemetry/current");
         Assert.True(telemetry.Success, telemetry.Message);
-        Assert.Equal(Environment.MachineName, telemetry.Data!.DeviceName);
+        Assert.Equal("Laptop Em Minh", telemetry.Data!.DeviceName);
         Assert.True(telemetry.Data.DiskTotalGb > 0);
 
         var secStatus = await adminNetwork.GetAsync<SecurityStatusDto>("/api/security/status");

@@ -26,6 +26,15 @@ public sealed class TelemetryController(
     {
         var snapshot = await telemetryService.CaptureSnapshotAsync(cancellationToken);
 
+        // Ưu tiên hiển thị tên gợi nhớ do Admin đặt cho máy Client trong SQLite (nếu đã ghép nối)
+        var pairedClient = await dbContext.PairedDevices
+            .AsNoTracking()
+            .FirstOrDefaultAsync(d => d.Role == DeviceRole.Client && d.IsPaired && !d.IsRevoked, cancellationToken);
+        if (pairedClient is not null && !string.IsNullOrWhiteSpace(pairedClient.DeviceName))
+        {
+            snapshot = snapshot with { DeviceName = pairedClient.DeviceName };
+        }
+
         // Lưu vào lịch sử nếu caller là thiết bị đã ghép nối hợp lệ.
         var callerDeviceIdText = User.FindFirst(AuthConstants.ClaimDeviceId)?.Value;
         if (Guid.TryParse(callerDeviceIdText, out var deviceId))

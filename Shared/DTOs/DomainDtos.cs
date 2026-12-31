@@ -61,6 +61,11 @@ public sealed record DeviceInfoDto(
     DateTimeOffset? LastUpdatedAtUtc);
 
 /// <summary>
+/// Yêu cầu Admin đặt lại tên gợi nhớ cho thiết bị (ví dụ: "Laptop Em Minh") để dễ nhận diện.
+/// </summary>
+public sealed record RenameDeviceRequestDto(string NewDeviceName);
+
+/// <summary>
 /// Dữ liệu phần cứng và trạng thái thiết bị (luôn kèm thời điểm đo LastCapturedAtUtc
 /// để không trình bày dữ liệu cũ như dữ liệu trực tiếp).
 /// </summary>

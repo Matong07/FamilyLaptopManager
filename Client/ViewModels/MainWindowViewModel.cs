@@ -51,6 +51,7 @@ public sealed class MainWindowViewModel : ObservableObject
     private readonly HashSet<Guid> _promptedConsentRequestIds = [];
     private Guid _cachedLocalDeviceId;
 
+    private string _deviceName = Environment.MachineName;
     private string _localVpnIp = "Chưa phát hiện";
     private string _radminStatusText = "Đang kiểm tra...";
     private string _pairingStatusText = "Chưa ghép nối — bấm 'Đăng ký máy Client này' để kết nối với Server cục bộ";
@@ -138,7 +139,7 @@ public sealed class MainWindowViewModel : ObservableObject
         _ = LoadInitialStateAsync();
     }
 
-    public string DeviceName => Environment.MachineName;
+    public string DeviceName { get => _deviceName; private set => SetProperty(ref _deviceName, value); }
     public string WindowsUser => Environment.UserName;
     public int ServicePort => _networkOptions.Port;
     public string TransportModeLabel => _networkOptions.TransportMode.ToString();
@@ -354,6 +355,18 @@ public sealed class MainWindowViewModel : ObservableObject
         {
             _webSafetyMonitor.ApplyPolicy(webPolicy);
             UpdateWebSafetyBanner(webPolicy);
+        });
+
+        radmin.RegisterHubHandler<DeviceInfoDto>("DeviceRenamed", renamed =>
+        {
+            if (_cachedLocalDeviceId == Guid.Empty || renamed.Id == _cachedLocalDeviceId)
+            {
+                RunOnUiThread(() =>
+                {
+                    DeviceName = renamed.DeviceName;
+                    ServiceStatusMessage = $"Admin đã đặt tên hiển thị cho máy này thành '{renamed.DeviceName}'.";
+                });
+            }
         });
     }
 
@@ -845,6 +858,12 @@ public sealed class MainWindowViewModel : ObservableObject
                     PolicyBannerText = "Đang hoạt động ngoại tuyến (chưa đồng bộ chính sách từ Server).";
                 }
                 return;
+            }
+
+            var profileResp = await _networkService.GetAsync<DeviceInfoDto>($"/api/devices/{deviceId.Value}/profile");
+            if (profileResp.Success && profileResp.Data is not null && !string.IsNullOrWhiteSpace(profileResp.Data.DeviceName))
+            {
+                RunOnUiThread(() => DeviceName = profileResp.Data.DeviceName);
             }
 
             var stResp = await _networkService.GetAsync<ScreenTimePolicyDto?>($"/api/policies/screen-time/{deviceId.Value}");

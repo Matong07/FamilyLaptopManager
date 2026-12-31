@@ -22,6 +22,28 @@ public sealed class ClientPortalController(
     FamilyManagerDbContext dbContext,
     IAuditLogger auditLogger) : ControllerBase
 {
+    [HttpGet("devices/{deviceId:guid}/profile")]
+    public async Task<ActionResult<ApiResponse<DeviceInfoDto>>> GetDeviceProfile(
+        Guid deviceId,
+        CancellationToken cancellationToken)
+    {
+        if (!CanAccessDevice(deviceId))
+        {
+            return Forbid();
+        }
+
+        var device = await dbContext.PairedDevices
+            .AsNoTracking()
+            .FirstOrDefaultAsync(d => d.Id == deviceId, cancellationToken);
+
+        if (device is null)
+        {
+            return NotFound(ApiResponse<DeviceInfoDto>.Fail("Không tìm thấy hồ sơ thiết bị.", "DEVICE_NOT_FOUND"));
+        }
+
+        return Ok(ApiResponse<DeviceInfoDto>.Ok(Server.Services.PairingService.MapToDto(device)));
+    }
+
     [HttpGet("policies/screen-time/{deviceId:guid}")]
     public async Task<ActionResult<ApiResponse<ScreenTimePolicyDto?>>> GetScreenTimePolicy(
         Guid deviceId,

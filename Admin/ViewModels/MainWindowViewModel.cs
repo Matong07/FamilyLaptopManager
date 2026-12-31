@@ -99,6 +99,7 @@ public sealed class MainWindowViewModel : ObservableObject
     private string _securityCheckedAtText = "—";
     private string _adminActionMessage = string.Empty;
     private DeviceInfoDto? _selectedDevice;
+    private string _renameDeviceNameInput = string.Empty;
 
     // Screen Time & Weekly Schedule
     private bool _screenTimeEnabled = true;
@@ -235,6 +236,7 @@ public sealed class MainWindowViewModel : ObservableObject
 
         RefreshDashboardCommand = new RelayCommand(async () => await RefreshDashboardAsync(), () => !IsBusy);
         RefreshDevicesCommand = new RelayCommand(async () => await RefreshDevicesAsync(), () => !IsBusy);
+        RenameSelectedDeviceCommand = new RelayCommand(async () => await RenameSelectedDeviceAsync(), () => !IsBusy && SelectedDevice is not null && !string.IsNullOrWhiteSpace(RenameDeviceNameInput));
         RotateSelectedTokenCommand = new RelayCommand(async () => await RotateSelectedTokenAsync(), () => !IsBusy && SelectedDevice is not null);
         RevokeSelectedDeviceCommand = new RelayCommand(async () => await RevokeSelectedDeviceAsync(), () => !IsBusy && SelectedDevice is not null);
         RestoreSelectedDeviceCommand = new RelayCommand(async () => await RestoreSelectedDeviceAsync(), () => !IsBusy && SelectedDevice is not null);
@@ -419,6 +421,11 @@ public sealed class MainWindowViewModel : ObservableObject
     public string SecurityNotes { get => _securityNotes; private set => SetProperty(ref _securityNotes, value); }
     public string SecurityCheckedAtText { get => _securityCheckedAtText; private set => SetProperty(ref _securityCheckedAtText, value); }
     public string AdminActionMessage { get => _adminActionMessage; private set => SetProperty(ref _adminActionMessage, value); }
+    public string RenameDeviceNameInput
+    {
+        get => _renameDeviceNameInput;
+        set { if (SetProperty(ref _renameDeviceNameInput, value)) CommandManager.InvalidateRequerySuggested(); }
+    }
 
     // Screen Time & Schedule
     public bool ScreenTimeEnabled { get => _screenTimeEnabled; set => SetProperty(ref _screenTimeEnabled, value); }
@@ -515,6 +522,7 @@ public sealed class MainWindowViewModel : ObservableObject
         {
             if (SetProperty(ref _selectedDevice, value))
             {
+                RenameDeviceNameInput = value?.DeviceName ?? string.Empty;
                 OnPropertyChanged(nameof(ManagedTargetSummary));
                 CommandManager.InvalidateRequerySuggested();
                 if (value is { Role: DeviceRole.Client })
@@ -551,6 +559,7 @@ public sealed class MainWindowViewModel : ObservableObject
     public ICommand CancelStagedUpdateCommand { get; }
     public ICommand RefreshDashboardCommand { get; }
     public ICommand RefreshDevicesCommand { get; }
+    public ICommand RenameSelectedDeviceCommand { get; }
     public ICommand RotateSelectedTokenCommand { get; }
     public ICommand RevokeSelectedDeviceCommand { get; }
     public ICommand RestoreSelectedDeviceCommand { get; }
@@ -871,6 +880,61 @@ public sealed class MainWindowViewModel : ObservableObject
                 AdminActionMessage = preferredClient is not null
                     ? $"Đã tải {PairedDevices.Count} thiết bị — đang chọn Client '{preferredClient.DeviceName}'."
                     : $"Đã tải {PairedDevices.Count} thiết bị (chưa thấy thiết bị vai trò Client — hãy bấm 'Đăng ký máy Client này' trên máy Win 10).";
+            });
+        }
+        finally { IsBusy = false; }
+    }
+
+    private async Task RenameSelectedDeviceAsync()
+    {
+        if (SelectedDevice is null) return;
+        var newName = (RenameDeviceNameInput ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(newName) || newName.Length > 80)
+        {
+            AdminActionMessage = "Tên thiết bị phải dài từ 1 đến 80 ký tự.";
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            if (!await EnsureAuthenticatedEndpointAsync()) { AdminActionMessage = "Chưa kết nối Client."; return; }
+            var targetId = SelectedDevice.Id;
+            var resp = await _networkService.PostAsync<RenameDeviceRequestDto, DeviceInfoDto>(
+                $"/api/devices/{targetId}/rename",
+                new RenameDeviceRequestDto(newName));
+
+            if (!resp.Success || resp.Data is null)
+            {
+                AdminActionMessage = $"Đổi tên thất bại [{resp.ErrorCode}]: {resp.Message}";
+                return;
+            }
+
+            var updated = resp.Data;
+            if (updated.Role == DeviceRole.Client)
+            {
+                _profile.PairedDeviceName = $"{updated.DeviceName} ({updated.Role})";
+                await _configStore.SaveAsync(_profile);
+            }
+
+            RunOnUiThread(() =>
+            {
+                for (var i = 0; i < PairedDevices.Count; i++)
+                {
+                    if (PairedDevices[i].Id == updated.Id)
+                    {
+                        PairedDevices[i] = updated;
+                        break;
+                    }
+                }
+                SelectedDevice = updated;
+                if (updated.Role == DeviceRole.Client)
+                {
+                    RemoteDeviceName = updated.DeviceName;
+                    PairedDeviceSummary = $"Đã lưu thiết bị: {updated.DeviceName} ({updated.Role}) ({_profile.TargetHost}:{_profile.Port})";
+                }
+                OnPropertyChanged(nameof(ManagedTargetSummary));
+                AdminActionMessage = $"Đã đổi tên thiết bị thành '{updated.DeviceName}' thành công!";
             });
         }
         finally { IsBusy = false; }
