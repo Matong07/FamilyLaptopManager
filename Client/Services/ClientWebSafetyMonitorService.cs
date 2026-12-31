@@ -13,11 +13,10 @@ namespace FamilyLaptopManager.Client.Services;
 
 /// <summary>
 /// Dịch vụ An toàn Web minh bạch trên máy Client Windows 10:
-/// 1) Đọc chỉ đọc bản sao tạm của tệp History / places.sqlite (Chrome, Edge, Cốc Cốc, Brave, Firefox)
-///    để ghi nhận tên miền &amp; tiêu đề trang đã mở (tự cắt bỏ query string/token; KHÔNG bao giờ đụng mật khẩu/cookie).
-/// 2) Quét Windows DNS Cache (ipconfig /displaydns) CHỈ cho các tên miền khớp cảnh báo web đỏ đen / danh sách chặn của Admin
-///    (phát hiện được kể cả khi xóa lịch sử trình duyệt hoặc mở chế độ ẩn danh).
-/// 3) Tùy chọn chặn tên miền tùy chỉnh của Admin trong tệp hosts khi có quyền ghi.
+/// 1) Đọc bản sao tạm (kèm tệp -wal và -shm!) của History / places.sqlite từ Chrome, Edge, Cốc Cốc, Brave, Firefox
+///    để thấy NGAY các trang đang mở mà không cần chờ đóng trình duyệt (tự cắt query string; KHÔNG đọc mật khẩu/cookie).
+/// 2) Quét Windows DNS Cache (ipconfig /displaydns) CHỈ cho tên miền khớp cảnh báo web đỏ đen / danh sách hạn chế của Admin.
+/// 3) Tùy chọn chặn tên miền tùy chỉnh trong tệp hosts khi có quyền ghi.
 /// </summary>
 public sealed partial class ClientWebSafetyMonitorService(
     INetworkService networkService,
@@ -99,7 +98,7 @@ public sealed partial class ClientWebSafetyMonitorService(
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(5), token);
+            await Task.Delay(TimeSpan.FromSeconds(3), token);
             await SyncPolicyAndScanNowAsync(token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -111,7 +110,8 @@ public sealed partial class ClientWebSafetyMonitorService(
             logger.LogWarning("Lỗi khởi tạo đồng bộ An toàn Web: {Error}", ex.Message);
         }
 
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(45));
+        // Quét định kỳ mỗi 15 giây để Admin thấy nhanh lịch sử trình duyệt đang mở & cảnh báo web đỏ đen
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
         while (await timer.WaitForNextTickAsync(token))
         {
             try
@@ -134,7 +134,7 @@ public sealed partial class ClientWebSafetyMonitorService(
         var batch = new List<WebVisitItemInputDto>();
         var lookbackCutoff = DateTimeOffset.UtcNow.AddDays(-7);
 
-        // 1. Quét lịch sử các trình duyệt phổ biến (chỉ đọc bản sao tạm, không bao giờ đụng mật khẩu/cookie)
+        // 1. Quét lịch sử các trình duyệt phổ biến (sao chép tạm kèm -wal/-shm để thấy ngay tab đang mở!)
         foreach (var (browserName, historyFile) in DiscoverBrowserHistoryFiles())
         {
             token.ThrowIfCancellationRequested();
@@ -176,7 +176,6 @@ public sealed partial class ClientWebSafetyMonitorService(
                     continue;
                 }
 
-                // Khử trùng lặp DNS cache trong cửa sổ 15 phút để tránh bắn cảnh báo lặp liên tục
                 var bucket = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 900;
                 var key = $"DNS|{dnsDomain}|{bucket}";
                 if (_reportedDedup.TryAdd(key, DateTimeOffset.UtcNow))
@@ -200,14 +199,18 @@ public sealed partial class ClientWebSafetyMonitorService(
             return;
         }
 
-        // Gửi theo từng lô nhỏ tối đa 60 mục
         for (var i = 0; i < batch.Count; i += 60)
         {
             var chunk = batch.Skip(i).Take(60).ToList();
-            await networkService.PostAsync<ReportWebVisitsBatchRequestDto, int>(
+            var resp = await networkService.PostAsync<ReportWebVisitsBatchRequestDto, int>(
                 "/api/web-safety/visits",
                 new ReportWebVisitsBatchRequestDto(_deviceId, chunk),
                 token);
+            if (!resp.Success)
+            {
+                logger.LogWarning("Không gửi được lô lịch sử web ({Count} mục): [{Code}] {Msg}",
+                    chunk.Count, resp.ErrorCode, resp.Message);
+            }
         }
     }
 
@@ -215,12 +218,14 @@ public sealed partial class ClientWebSafetyMonitorService(
     {
         var localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var roamingApp = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         var chromiumRoots = new (string Name, string UserDataDir)[]
         {
+            ("Cốc Cốc", Path.Combine(localApp, "CocCoc", "Browser", "User Data")),
+            ("Cốc Cốc", Path.Combine(roamingApp, "CocCoc", "Browser", "User Data")),
             ("Google Chrome", Path.Combine(localApp, "Google", "Chrome", "User Data")),
             ("Microsoft Edge", Path.Combine(localApp, "Microsoft", "Edge", "User Data")),
-            ("Cốc Cốc", Path.Combine(localApp, "CocCoc", "Browser", "User Data")),
             ("Brave", Path.Combine(localApp, "BraveSoftware", "Brave-Browser", "User Data"))
         };
 
@@ -228,18 +233,13 @@ public sealed partial class ClientWebSafetyMonitorService(
         {
             if (!Directory.Exists(root)) continue;
 
-            var defaultHist = Path.Combine(root, "Default", "History");
-            if (File.Exists(defaultHist))
+            // Quét TẤT CẢ thư mục profile con (Default, Profile 1, Person 1, v.v.) có tệp History
+            string[] subDirs = [];
+            try { subDirs = Directory.GetDirectories(root); } catch { }
+            foreach (var dir in subDirs)
             {
-                yield return (name, defaultHist);
-            }
-
-            string[] profileDirs = [];
-            try { profileDirs = Directory.GetDirectories(root, "Profile *"); } catch { }
-            foreach (var prof in profileDirs)
-            {
-                var hist = Path.Combine(prof, "History");
-                if (File.Exists(hist))
+                var hist = Path.Combine(dir, "History");
+                if (File.Exists(hist) && seen.Add(hist))
                 {
                     yield return (name, hist);
                 }
@@ -254,7 +254,7 @@ public sealed partial class ClientWebSafetyMonitorService(
             foreach (var prof in ffProfiles)
             {
                 var places = Path.Combine(prof, "places.sqlite");
-                if (File.Exists(places))
+                if (File.Exists(places) && seen.Add(places))
                 {
                     yield return ("Firefox", places);
                 }
@@ -262,21 +262,22 @@ public sealed partial class ClientWebSafetyMonitorService(
         }
     }
 
-    private static List<WebVisitItemInputDto> ReadChromiumHistorySafe(
+    public static List<WebVisitItemInputDto> ReadChromiumHistorySafe(
         string browserName,
         string sourceHistoryFile,
         DateTimeOffset cutoffUtc)
     {
         var results = new List<WebVisitItemInputDto>();
-        var tempFile = CopyDatabaseToTemp(sourceHistoryFile);
-        if (tempFile is null) return results;
+        var tempDb = CopyDatabaseWithWalToTemp(sourceHistoryFile);
+        if (tempDb is null) return results;
 
         try
         {
+            // Mở bản SAO TẠM ở chế độ ReadWrite để SQLite đọc được cả dữ liệu mới nằm trong tệp -wal của trình duyệt đang mở!
             var connStr = new SqliteConnectionStringBuilder
             {
-                DataSource = tempFile,
-                Mode = SqliteOpenMode.ReadOnly,
+                DataSource = tempDb,
+                Mode = SqliteOpenMode.ReadWrite,
                 Pooling = false
             }.ToString();
 
@@ -289,7 +290,7 @@ public sealed partial class ClientWebSafetyMonitorService(
                 FROM urls
                 WHERE last_visit_time > 0
                 ORDER BY last_visit_time DESC
-                LIMIT 45;
+                LIMIT 50;
                 """;
 
             using var reader = cmd.ExecuteReader();
@@ -324,26 +325,26 @@ public sealed partial class ClientWebSafetyMonitorService(
         }
         finally
         {
-            TryDeleteTempFile(tempFile);
+            CleanupTempDatabaseFiles(tempDb);
         }
 
         return results;
     }
 
-    private static List<WebVisitItemInputDto> ReadFirefoxHistorySafe(
+    public static List<WebVisitItemInputDto> ReadFirefoxHistorySafe(
         string sourcePlacesFile,
         DateTimeOffset cutoffUtc)
     {
         var results = new List<WebVisitItemInputDto>();
-        var tempFile = CopyDatabaseToTemp(sourcePlacesFile);
-        if (tempFile is null) return results;
+        var tempDb = CopyDatabaseWithWalToTemp(sourcePlacesFile);
+        if (tempDb is null) return results;
 
         try
         {
             var connStr = new SqliteConnectionStringBuilder
             {
-                DataSource = tempFile,
-                Mode = SqliteOpenMode.ReadOnly,
+                DataSource = tempDb,
+                Mode = SqliteOpenMode.ReadWrite,
                 Pooling = false
             }.ToString();
 
@@ -356,7 +357,7 @@ public sealed partial class ClientWebSafetyMonitorService(
                 FROM moz_places
                 WHERE last_visit_date IS NOT NULL AND last_visit_date > 0
                 ORDER BY last_visit_date DESC
-                LIMIT 45;
+                LIMIT 50;
                 """;
 
             using var reader = cmd.ExecuteReader();
@@ -391,21 +392,33 @@ public sealed partial class ClientWebSafetyMonitorService(
         }
         finally
         {
-            TryDeleteTempFile(tempFile);
+            CleanupTempDatabaseFiles(tempDb);
         }
 
         return results;
     }
 
-    private static string? CopyDatabaseToTemp(string sourcePath)
+    private static string? CopyDatabaseWithWalToTemp(string sourcePath)
     {
         try
         {
-            var tempPath = Path.Combine(Path.GetTempPath(), $"flm-webhist-{Guid.NewGuid():N}.db");
-            using var src = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var dst = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None);
-            src.CopyTo(dst);
-            return tempPath;
+            var tempBase = Path.Combine(Path.GetTempPath(), $"flm-webhist-{Guid.NewGuid():N}.db");
+            CopySharedReadFile(sourcePath, tempBase);
+
+            // Sao chép kèm -wal và -shm (nếu tồn tại) để đọc được dữ liệu vừa truy cập khi trình duyệt chưa đóng!
+            var walSrc = sourcePath + "-wal";
+            if (File.Exists(walSrc))
+            {
+                try { CopySharedReadFile(walSrc, tempBase + "-wal"); } catch { }
+            }
+
+            var shmSrc = sourcePath + "-shm";
+            if (File.Exists(shmSrc))
+            {
+                try { CopySharedReadFile(shmSrc, tempBase + "-shm"); } catch { }
+            }
+
+            return tempBase;
         }
         catch
         {
@@ -413,9 +426,20 @@ public sealed partial class ClientWebSafetyMonitorService(
         }
     }
 
-    private static void TryDeleteTempFile(string path)
+    private static void CopySharedReadFile(string sourcePath, string destinationPath)
     {
-        try { if (File.Exists(path)) File.Delete(path); } catch { }
+        using var src = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var dst = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None);
+        src.CopyTo(dst);
+    }
+
+    private static void CleanupTempDatabaseFiles(string tempBase)
+    {
+        foreach (var suffix in new[] { "", "-wal", "-shm", "-journal" })
+        {
+            var p = tempBase + suffix;
+            try { if (File.Exists(p)) File.Delete(p); } catch { }
+        }
     }
 
     private static HashSet<string> ReadWindowsDnsCacheDomains()
@@ -444,7 +468,6 @@ public sealed partial class ClientWebSafetyMonitorService(
             for (var i = 0; i < lines.Length; i++)
             {
                 var line = lines[i].Trim();
-                // Dòng tiêu đề trước dấu "--------" luôn là tên miền DNS thuần (độc lập ngôn ngữ Windows)
                 if (line.StartsWith("----", StringComparison.Ordinal) && i > 0)
                 {
                     var candidate = WebSafetyClassifier.NormalizeDomain(lines[i - 1].Trim());
@@ -455,7 +478,6 @@ public sealed partial class ClientWebSafetyMonitorService(
                     continue;
                 }
 
-                // Bổ sung phân tích dòng "Record Name . . . . . : domain"
                 var colonIdx = line.IndexOf(':');
                 if (colonIdx > 0 && colonIdx + 1 < line.Length)
                 {
@@ -469,7 +491,7 @@ public sealed partial class ClientWebSafetyMonitorService(
         }
         catch
         {
-            // Không chặn luồng chính nếu DNS client service đang tắt.
+            // Bỏ qua an toàn nếu DNS Client service tạm dừng.
         }
 
         return domains;
@@ -519,7 +541,6 @@ public sealed partial class ClientWebSafetyMonitorService(
                 cleaned.Add(HostsEndMarker);
             }
 
-            // Chỉ ghi lại nếu có thay đổi để tránh chạm tệp hệ thống không cần thiết
             var newContent = string.Join(Environment.NewLine, cleaned) + Environment.NewLine;
             var oldContent = string.Join(Environment.NewLine, existingLines) + Environment.NewLine;
             if (!string.Equals(newContent, oldContent, StringComparison.Ordinal))

@@ -552,6 +552,18 @@ public sealed class RadminVpnNetworkService : INetworkService
         bool allowRefresh,
         CancellationToken cancellationToken)
     {
+        if (_baseUri is null &&
+            allowRefresh &&
+            _tokenRefreshHandler is not null &&
+            !relativePath.Contains("/api/auth/token", StringComparison.OrdinalIgnoreCase))
+        {
+            var bootstrappedToken = await _tokenRefreshHandler(cancellationToken);
+            if (!string.IsNullOrWhiteSpace(bootstrappedToken))
+            {
+                _accessToken = bootstrappedToken;
+            }
+        }
+
         if (_baseUri is null)
         {
             return ApiResponse<T>.Fail(

@@ -293,6 +293,9 @@ public sealed class MainWindowViewModel : ObservableObject
             return;
         }
 
+        // Tự động làm mới JWT cục bộ cho Client mỗi khi token hết hạn hoặc sau khi Server vừa khởi động lại!
+        radmin.SetTokenRefreshHandler(RefreshLocalAccessTokenAsync);
+
         radmin.RegisterHubHandler<NotificationDto>("NotificationReceived", notification =>
         {
             _ = HandleNotificationReceivedAsync(notification);
@@ -675,6 +678,17 @@ public sealed class MainWindowViewModel : ObservableObject
         {
             _cachedLocalDeviceId = localId.Value;
             _screenTimeMonitor.Start(localId.Value, cachedPolicies?.ScreenTimePolicy);
+
+            // Chờ Server cục bộ sẵn sàng (tối đa ~25 giây nếu Client vừa mở song song với Server chạy nền)
+            for (var attempt = 0; attempt < 8; attempt++)
+            {
+                if (await EnsureLocalJwtAsync())
+                {
+                    break;
+                }
+                await Task.Delay(TimeSpan.FromSeconds(3));
+            }
+
             await ConnectLocalRealtimeAsync();
             await RefreshPortalDataAsync();
             _activityMonitor.Start(localId.Value);
@@ -1032,6 +1046,9 @@ public sealed class MainWindowViewModel : ObservableObject
             return;
         }
 
+        // Tự động làm mới JWT cục bộ cho Client mỗi khi token hết hạn hoặc sau khi Server vừa khởi động lại!
+        radmin.SetTokenRefreshHandler(RefreshLocalAccessTokenAsync);
+
         RunOnUiThread(() =>
         {
             _activeBannerWindow?.Close();
@@ -1156,25 +1173,32 @@ public sealed class MainWindowViewModel : ObservableObject
 
     private async Task<bool> EnsureLocalJwtAsync()
     {
-        var deviceId = await GetLocalDeviceIdAsync();
-        var deviceToken = await _secretStore.GetSecretAsync(SecretKeyDeviceToken);
-        if (!deviceId.HasValue || string.IsNullOrWhiteSpace(deviceToken)) return false;
+        var token = await RefreshLocalAccessTokenAsync(CancellationToken.None);
+        return !string.IsNullOrWhiteSpace(token);
+    }
 
-        var health = await _networkService.TestConnectionAsync("127.0.0.1", ServicePort);
-        if (!health.IsReachable) return false;
+    private async Task<string?> RefreshLocalAccessTokenAsync(CancellationToken cancellationToken)
+    {
+        var deviceId = await GetLocalDeviceIdAsync();
+        var deviceToken = await _secretStore.GetSecretAsync(SecretKeyDeviceToken, cancellationToken);
+        if (!deviceId.HasValue || string.IsNullOrWhiteSpace(deviceToken)) return null;
+
+        var health = await _networkService.TestConnectionAsync("127.0.0.1", ServicePort, cancellationToken);
+        if (!health.IsReachable) return null;
 
         var tokenResp = await _networkService.PostAsync<TokenRequestDto, TokenResponseDto>(
             "/api/auth/token",
-            new TokenRequestDto(deviceId.Value, deviceToken, LocalVpnIp == "Chưa phát hiện" ? null : LocalVpnIp));
+            new TokenRequestDto(deviceId.Value, deviceToken, LocalVpnIp == "Chưa phát hiện" ? null : LocalVpnIp),
+            cancellationToken);
 
-        if (!tokenResp.Success || string.IsNullOrWhiteSpace(tokenResp.Data?.AccessToken)) return false;
+        if (!tokenResp.Success || string.IsNullOrWhiteSpace(tokenResp.Data?.AccessToken)) return null;
 
         if (_networkService is RadminVpnNetworkService radmin)
         {
             radmin.SetAccessToken(tokenResp.Data.AccessToken);
         }
 
-        return true;
+        return tokenResp.Data.AccessToken;
     }
 
     private void ApplyThemePreset(ClientThemePreset? preset)

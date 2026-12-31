@@ -23,6 +23,26 @@ public sealed class ClientActivityMonitorService(
         ".tmp", ".crdownload", ".part", ".partial", ".download"
     };
 
+    private static readonly Dictionary<string, string> KnownFriendlyAppNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["browser"] = "Cốc Cốc",
+        ["coccoc"] = "Cốc Cốc",
+        ["chrome"] = "Google Chrome",
+        ["msedge"] = "Microsoft Edge",
+        ["firefox"] = "Mozilla Firefox",
+        ["brave"] = "Brave Browser",
+        ["opera"] = "Opera Browser",
+        ["zalo"] = "Zalo",
+        ["code"] = "Visual Studio Code",
+        ["winword"] = "Microsoft Word",
+        ["excel"] = "Microsoft Excel",
+        ["powerpnt"] = "Microsoft PowerPoint",
+        ["discord"] = "Discord",
+        ["telegram"] = "Telegram",
+        ["steam"] = "Steam",
+        ["robloxplayerbeta"] = "Roblox"
+    };
+
     private readonly ConcurrentDictionary<string, DateTimeOffset> _recentDownloads = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _previouslyRunningApps = new(StringComparer.OrdinalIgnoreCase);
 
@@ -74,10 +94,26 @@ public sealed class ClientActivityMonitorService(
 
     private async Task MonitorLoopAsync(CancellationToken token)
     {
-        const int pollSeconds = 20;
+        const int pollSeconds = 10;
         var tick = 0;
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(pollSeconds));
 
+        // Lấy mẫu lần đầu sau 2 giây để Admin thấy ngay ứng dụng đang mở (như Cốc Cốc, Chrome, Word...)
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2), token);
+            await SampleOpenApplicationsAsync(pollSeconds, token);
+            await ReportSessionAsync(sessionEndUtc: null, endReason: "Running", token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning("Lỗi ghi nhận hoạt động lần đầu: {Error}", ex.Message);
+        }
+
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(pollSeconds));
         while (await timer.WaitForNextTickAsync(token))
         {
             try
@@ -86,7 +122,7 @@ public sealed class ClientActivityMonitorService(
                 await SampleOpenApplicationsAsync(pollSeconds, token);
 
                 // Mỗi 60 giây cập nhật phiên đang hoạt động để không mất dữ liệu thời lượng nếu cúp điện đột ngột
-                if (tick % 3 == 0)
+                if (tick % 6 == 0)
                 {
                     await ReportSessionAsync(sessionEndUtc: null, endReason: "Running", token);
                 }
@@ -110,15 +146,19 @@ public sealed class ClientActivityMonitorService(
         {
             try
             {
-                if (proc.MainWindowHandle == IntPtr.Zero)
+                var procName = proc.ProcessName;
+                if (string.IsNullOrWhiteSpace(procName) ||
+                    procName.Equals("TextInputHost", StringComparison.OrdinalIgnoreCase) ||
+                    procName.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase) ||
+                    procName.Equals("explorer", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
 
-                var procName = proc.ProcessName;
-                if (string.IsNullOrWhiteSpace(procName) ||
-                    procName.Equals("TextInputHost", StringComparison.OrdinalIgnoreCase) ||
-                    procName.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase))
+                // Nhận diện tiến trình GUI có cửa sổ hoặc là trình duyệt/ứng dụng phổ biến đang chạy cửa sổ nền
+                var hasWindow = proc.MainWindowHandle != IntPtr.Zero || !string.IsNullOrWhiteSpace(proc.MainWindowTitle);
+                var isKnownDesktopApp = KnownFriendlyAppNames.ContainsKey(procName);
+                if (!hasWindow && !isKnownDesktopApp)
                 {
                     continue;
                 }
@@ -162,22 +202,45 @@ public sealed class ClientActivityMonitorService(
             intervalSeconds,
             samples);
 
-        await networkService.PostAsync<ReportAppUsageBatchRequestDto, int>("/api/activity/apps", batch, token);
+        var resp = await networkService.PostAsync<ReportAppUsageBatchRequestDto, int>("/api/activity/apps", batch, token);
+        if (!resp.Success)
+        {
+            logger.LogWarning("Không gửi được danh sách ứng dụng đang mở ({Count} app): [{Code}] {Msg}",
+                samples.Count, resp.ErrorCode, resp.Message);
+        }
     }
 
     private static string ResolveSafeApplicationName(Process proc, string fallbackProcessName)
     {
         try
         {
-            var desc = proc.MainModule?.FileVersionInfo.FileDescription;
-            if (!string.IsNullOrWhiteSpace(desc))
+            var info = proc.MainModule?.FileVersionInfo;
+            var product = info?.ProductName?.Trim();
+            var desc = info?.FileDescription?.Trim();
+
+            if (!string.IsNullOrWhiteSpace(product) && product.Contains("CocCoc", StringComparison.OrdinalIgnoreCase))
             {
-                return desc.Trim();
+                return "Cốc Cốc";
+            }
+
+            if (!string.IsNullOrWhiteSpace(desc) && !desc.Equals("browser", StringComparison.OrdinalIgnoreCase))
+            {
+                return desc;
+            }
+
+            if (!string.IsNullOrWhiteSpace(product))
+            {
+                return product;
             }
         }
         catch
         {
-            // Một số tiến trình không cho đọc MainModule khi thiếu quyền elevated — dùng ProcessName là đủ.
+            // Một số tiến trình không cho đọc MainModule khi khác quyền — dùng bảng ánh xạ chuẩn bên dưới.
+        }
+
+        if (KnownFriendlyAppNames.TryGetValue(fallbackProcessName, out var friendly))
+        {
+            return friendly;
         }
 
         return fallbackProcessName;
@@ -232,7 +295,7 @@ public sealed class ClientActivityMonitorService(
 
             _ = Task.Run(async () =>
             {
-                await Task.Delay(1200); // Chờ trình duyệt ghi xong dung lượng ban đầu
+                await Task.Delay(1200);
                 long size = 0;
                 try
                 {
@@ -244,7 +307,11 @@ public sealed class ClientActivityMonitorService(
                 catch { }
 
                 var dto = new ReportDownloadRequestDto(_deviceId, fileName, ext, size, DateTimeOffset.UtcNow);
-                await networkService.PostAsync<ReportDownloadRequestDto, DownloadActivityRecordDto>("/api/activity/downloads", dto);
+                var resp = await networkService.PostAsync<ReportDownloadRequestDto, DownloadActivityRecordDto>("/api/activity/downloads", dto);
+                if (!resp.Success)
+                {
+                    logger.LogWarning("Không gửi được bản ghi tải xuống '{File}': {Msg}", fileName, resp.Message);
+                }
             });
         }
         catch
@@ -283,7 +350,12 @@ public sealed class ClientActivityMonitorService(
             sessionEndUtc,
             endReason);
 
-        await networkService.PostAsync<ReportSessionEventRequestDto, DeviceSessionRecordDto>("/api/activity/session", req, token);
+        var resp = await networkService.PostAsync<ReportSessionEventRequestDto, DeviceSessionRecordDto>("/api/activity/session", req, token);
+        if (!resp.Success)
+        {
+            logger.LogWarning("Không gửi được trạng thái phiên ({Reason}): [{Code}] {Msg}",
+                endReason, resp.ErrorCode, resp.Message);
+        }
     }
 
     private void StopSync(string endReason)
