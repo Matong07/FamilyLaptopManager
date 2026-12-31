@@ -606,6 +606,11 @@ public sealed class MainWindowViewModel : ObservableObject
 
     private async Task ConnectLocalRealtimeAsync()
     {
+        if (_networkService.CurrentState == ConnectionState.Connected)
+        {
+            return;
+        }
+
         if (!await EnsureLocalJwtAsync())
         {
             return;
@@ -949,6 +954,7 @@ public sealed class MainWindowViewModel : ObservableObject
         _screenShareService.StartConsentedSharing(
             activeSession,
             radmin,
+            ensureConnected: ConnectLocalRealtimeAsync,
             onError: err => StopSharingAndCloseBanner($"Đã dừng chia sẻ màn hình: {err}"));
     }
 

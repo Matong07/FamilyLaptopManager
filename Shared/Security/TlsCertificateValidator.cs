@@ -11,7 +11,7 @@ namespace FamilyLaptopManager.Shared.Security;
 public static class TlsCertificateValidator
 {
     public static bool ValidateWithPinnedCa(
-        X509Certificate2? serverCertificate,
+        X509Certificate? serverCertificate,
         X509Chain? chain,
         SslPolicyErrors sslPolicyErrors,
         X509Certificate2? pinnedCa)
@@ -33,24 +33,39 @@ public static class TlsCertificateValidator
             return false;
         }
 
-        using var customChain = new X509Chain();
-        customChain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-        customChain.ChainPolicy.CustomTrustStore.Add(pinnedCa);
-        customChain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-        customChain.ChainPolicy.VerificationFlags = X509VerificationFlags.NoFlag;
-
-        if (chain is not null)
+        X509Certificate2? ownedCert = null;
+        var cert2 = serverCertificate as X509Certificate2;
+        if (cert2 is null)
         {
-            foreach (var element in chain.ChainElements)
-            {
-                if (!element.Certificate.Thumbprint.Equals(serverCertificate.Thumbprint, StringComparison.OrdinalIgnoreCase))
-                {
-                    customChain.ChainPolicy.ExtraStore.Add(element.Certificate);
-                }
-            }
+            ownedCert = new X509Certificate2(serverCertificate);
+            cert2 = ownedCert;
         }
 
-        return customChain.Build(serverCertificate);
+        try
+        {
+            using var customChain = new X509Chain();
+            customChain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+            customChain.ChainPolicy.CustomTrustStore.Add(pinnedCa);
+            customChain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+            customChain.ChainPolicy.VerificationFlags = X509VerificationFlags.NoFlag;
+
+            if (chain is not null)
+            {
+                foreach (var element in chain.ChainElements)
+                {
+                    if (!element.Certificate.Thumbprint.Equals(cert2.Thumbprint, StringComparison.OrdinalIgnoreCase))
+                    {
+                        customChain.ChainPolicy.ExtraStore.Add(element.Certificate);
+                    }
+                }
+            }
+
+            return customChain.Build(cert2);
+        }
+        finally
+        {
+            ownedCert?.Dispose();
+        }
     }
 
     public static X509Certificate2? TryLoadPublicCertificate(string? path)

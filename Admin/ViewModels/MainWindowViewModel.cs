@@ -592,6 +592,8 @@ public sealed class MainWindowViewModel : ObservableObject
         if (!string.IsNullOrWhiteSpace(_profile.TargetHost))
         {
             await ResolveTargetClientDeviceIdAsync();
+            // Tự kết nối SignalR ngay khi mở Admin nếu đã từng ghép nối, để nhận khung hình hỗ trợ & sự kiện tức thì.
+            await EnsureRealtimeConnectedAsync();
         }
     }
 
@@ -1283,12 +1285,19 @@ public sealed class MainWindowViewModel : ObservableObject
         try
         {
             if (!await EnsureAuthenticatedEndpointAsync()) { SupportPanelMessage = "Chưa kết nối Client."; return; }
+            await EnsureRealtimeConnectedAsync();
             var resp = await _networkService.GetAsync<IReadOnlyList<SupportRequestDto>>("/api/support-requests");
             if (!resp.Success || resp.Data is null) { SupportPanelMessage = $"Lỗi tải yêu cầu: {resp.Message}"; return; }
             RunOnUiThread(() =>
             {
                 SupportRequests.Clear();
                 foreach (var r in resp.Data) SupportRequests.Add(r);
+
+                var active = resp.Data.FirstOrDefault(r => r.SessionState == SupportSessionState.Active);
+                if (active is not null && SupportScreenImage is null)
+                {
+                    SupportViewerStatus = $"Phiên '{active.Subject}' đang Active (SignalR: {ConnectionStateText}) — đang chờ khung hình từ Client...";
+                }
             });
         }
         finally { IsBusy = false; }
@@ -1301,9 +1310,12 @@ public sealed class MainWindowViewModel : ObservableObject
         try
         {
             if (!await EnsureAuthenticatedEndpointAsync()) { SupportPanelMessage = "Chưa kết nối Client."; return; }
+            var signalrOk = await EnsureRealtimeConnectedAsync();
             var resp = await _networkService.PostAsync<object, SupportRequestDto>(
                 $"/api/support-requests/{SelectedSupportRequest.Id}/request-session", new { });
-            SupportPanelMessage = resp.Success ? resp.Message : $"Thất bại: {resp.Message}";
+            SupportPanelMessage = resp.Success
+                ? (signalrOk ? resp.Message : $"{resp.Message} (Lưu ý: SignalR chưa kết nối, hãy kiểm tra mục Settings.)")
+                : $"Thất bại: {resp.Message}";
             await RefreshSupportRequestsAsync();
         }
         finally { IsBusy = false; }
@@ -1338,6 +1350,36 @@ public sealed class MainWindowViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(token)) return false;
         if (_networkService is RadminVpnNetworkService radmin) radmin.SetAccessToken(token);
         return true;
+    }
+
+    private async Task<bool> EnsureRealtimeConnectedAsync()
+    {
+        if (_networkService.CurrentState == ConnectionState.Connected)
+        {
+            return true;
+        }
+
+        if (!TryParsePort(out var port) || string.IsNullOrWhiteSpace(ClientVpnIp))
+        {
+            return false;
+        }
+
+        try
+        {
+            if (!await EnsureAuthenticatedEndpointAsync())
+            {
+                return false;
+            }
+
+            await _networkService.ConnectAsync(ClientVpnIp.Trim(), port);
+            _logger.LogInformation("Admin đã tự động kết nối SignalR tới {Host}:{Port}.", ClientVpnIp.Trim(), port);
+            return _networkService.CurrentState == ConnectionState.Connected;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Không thể tự kết nối SignalR trên Admin: {Error}", ex.Message);
+            return false;
+        }
     }
 
     private async Task TestConnectionAsync()

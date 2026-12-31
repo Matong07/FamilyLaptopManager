@@ -17,7 +17,7 @@ namespace FamilyLaptopManager.Client.Services;
 public sealed class ConsentScreenShareService(ILogger<ConsentScreenShareService> logger) : IAsyncDisposable
 {
     private const int MaxWidthPx = 1280;
-    private const long JpegQuality = 55L;
+    private const long JpegQuality = 60L;
 
     private CancellationTokenSource? _cts;
     private Task? _captureTask;
@@ -29,6 +29,7 @@ public sealed class ConsentScreenShareService(ILogger<ConsentScreenShareService>
     public void StartConsentedSharing(
         SupportRequestDto activeRequest,
         RadminVpnNetworkService networkService,
+        Func<Task>? ensureConnected = null,
         Action<string>? onError = null)
     {
         if (activeRequest.SessionState != SupportSessionState.Active)
@@ -46,15 +47,26 @@ public sealed class ConsentScreenShareService(ILogger<ConsentScreenShareService>
 
         _captureTask = Task.Run(async () =>
         {
-            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(1200));
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(600));
+            var consecutiveErrors = 0;
+
             while (!token.IsCancellationRequested)
             {
                 try
                 {
+                    if (networkService.CurrentState != ConnectionState.Connected && ensureConnected is not null)
+                    {
+                        await ensureConnected();
+                    }
+
                     var frame = CaptureScaledJpegFrame(activeRequest.Id, activeRequest.DeviceId);
                     if (frame is not null)
                     {
-                        await networkService.InvokeHubAsync("PublishSupportFrame", frame, token);
+                        var sent = await networkService.TryInvokeHubAsync("PublishSupportFrame", frame, token);
+                        if (sent)
+                        {
+                            consecutiveErrors = 0;
+                        }
                     }
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -63,9 +75,18 @@ public sealed class ConsentScreenShareService(ILogger<ConsentScreenShareService>
                 }
                 catch (Exception ex)
                 {
-                    logger.LogWarning("Dừng chia sẻ màn hình do lỗi truyền tải/phiên kết thúc: {Error}", ex.Message);
-                    onError?.Invoke(ex.Message);
-                    break;
+                    var isSessionClosed = ex.Message.Contains("SUPPORT_SESSION_NOT_ACTIVE", StringComparison.OrdinalIgnoreCase)
+                                       || ex.Message.Contains("CLIENT_IDENTITY_MISMATCH", StringComparison.OrdinalIgnoreCase);
+                    consecutiveErrors++;
+
+                    if (isSessionClosed || consecutiveErrors >= 5)
+                    {
+                        logger.LogWarning("Dừng chia sẻ màn hình do lỗi truyền tải/phiên kết thúc: {Error}", ex.Message);
+                        onError?.Invoke(ex.Message);
+                        break;
+                    }
+
+                    logger.LogWarning("Lỗi tạm thời khi gửi khung hình ({Count}/5): {Error}", consecutiveErrors, ex.Message);
                 }
 
                 if (!await timer.WaitForNextTickAsync(token))

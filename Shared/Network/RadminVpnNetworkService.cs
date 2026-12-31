@@ -144,6 +144,20 @@ public sealed class RadminVpnNetworkService : INetworkService
         await _hubConnection.InvokeAsync(methodName, arg1, cancellationToken);
     }
 
+    /// <summary>
+    /// Gọi phương thức trên SignalR Hub và trả về false nếu chưa kết nối (giúp caller chủ động kết nối lại).
+    /// </summary>
+    public async Task<bool> TryInvokeHubAsync(string methodName, object? arg1, CancellationToken cancellationToken = default)
+    {
+        if (_hubConnection?.State != HubConnectionState.Connected)
+        {
+            return false;
+        }
+
+        await _hubConnection.InvokeAsync(methodName, arg1, cancellationToken);
+        return true;
+    }
+
     public async Task ConnectAsync(string targetHost, int port, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -179,7 +193,19 @@ public sealed class RadminVpnNetworkService : INetworkService
                                 clientHandler.ServerCertificateCustomValidationCallback = (_, cert, chain, errors) =>
                                     TlsCertificateValidator.ValidateWithPinnedCa(cert, chain, errors, _pinnedCaCert);
                             }
+                            else if (inner is SocketsHttpHandler socketsHandler)
+                            {
+                                socketsHandler.SslOptions.RemoteCertificateValidationCallback = (_, cert, chain, errors) =>
+                                    TlsCertificateValidator.ValidateWithPinnedCa(cert, chain, errors, _pinnedCaCert);
+                            }
                             return inner;
+                        };
+
+                        // Bắt buộc cấu hình cho ClientWebSocket trên .NET 8 để nâng cấp WSS dùng đúng Local CA đã ghim!
+                        httpOptions.WebSocketConfiguration = wsOptions =>
+                        {
+                            wsOptions.RemoteCertificateValidationCallback = (_, cert, chain, errors) =>
+                                TlsCertificateValidator.ValidateWithPinnedCa(cert, chain, errors, _pinnedCaCert);
                         };
                     }
 
