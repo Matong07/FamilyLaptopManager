@@ -158,6 +158,20 @@ public sealed class RadminVpnNetworkService : INetworkService
         return true;
     }
 
+    /// <summary>
+    /// Gửi thông điệp SignalR dạng fire-and-forget (SendAsync) không chờ ACK khứ hồi — giúp stream màn hình &amp; chuột đạt 20+ FPS mượt mà.
+    /// </summary>
+    public async Task<bool> TrySendHubAsync(string methodName, object? arg1, CancellationToken cancellationToken = default)
+    {
+        if (_hubConnection?.State != HubConnectionState.Connected)
+        {
+            return false;
+        }
+
+        await _hubConnection.SendAsync(methodName, arg1, cancellationToken);
+        return true;
+    }
+
     public async Task ConnectAsync(string targetHost, int port, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

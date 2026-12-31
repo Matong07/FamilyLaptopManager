@@ -29,6 +29,11 @@
                 Padding="16,10">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Độ mượt:" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12" Foreground="#A1A1AA" />
+                    <ComboBox ItemsSource="{Binding StreamQualityPresets}"
+                              SelectedItem="{Binding SelectedStreamQualityPreset}"
+                              Width="195"
+                              Margin="0,0,14,0" />
                     <CheckBox Content="Điều khiển chuột &amp; bàn phím"
                               IsChecked="{Binding RemoteControlInputEnabled}"
                               VerticalAlignment="Center"

@@ -236,6 +236,36 @@ public sealed class FamilyManagerHub(
         await Clients.Others.SendAsync("RemoteInputReceived", sanitized);
     }
 
+    /// <summary>
+    /// Admin điều chỉnh mức FPS / độ phân giải / chất lượng JPEG trực tiếp trong phiên đang Active.
+    /// </summary>
+    public async Task UpdateSupportQuality(SupportStreamQualityDto quality)
+    {
+        var isAdmin = Context.User?.IsInRole(nameof(DeviceRole.Admin)) == true;
+        if (!isAdmin)
+        {
+            throw new HubException("ADMIN_ROLE_REQUIRED");
+        }
+
+        var session = await dbContext.SupportRequests
+            .AsNoTracking()
+            .FirstOrDefaultAsync(r => r.Id == quality.SupportRequestId && r.DeviceId == quality.TargetDeviceId);
+
+        if (session is null || session.SessionState != SupportSessionState.Active)
+        {
+            throw new HubException("SUPPORT_SESSION_NOT_ACTIVE");
+        }
+
+        var safe = quality with
+        {
+            TargetFps = Math.Clamp(quality.TargetFps, 5, 30),
+            MaxWidthPx = Math.Clamp(quality.MaxWidthPx, 640, 1440),
+            JpegQuality = Math.Clamp(quality.JpegQuality, 25, 85)
+        };
+
+        await Clients.Others.SendAsync("SupportQualityUpdated", safe);
+    }
+
     private Guid? TryGetCallerDeviceId()
     {
         var text = Context.User?.FindFirst(AuthConstants.ClaimDeviceId)?.Value;

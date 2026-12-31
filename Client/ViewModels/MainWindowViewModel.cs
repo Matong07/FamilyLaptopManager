@@ -345,6 +345,11 @@ public sealed class MainWindowViewModel : ObservableObject
             HandleRemoteInputReceived(input);
         });
 
+        radmin.RegisterHubHandler<SupportStreamQualityDto>("SupportQualityUpdated", quality =>
+        {
+            _screenShareService.ApplyQualityProfile(quality);
+        });
+
         radmin.RegisterHubHandler<WebSafetyPolicyDto>("WebSafetyPolicyUpdated", webPolicy =>
         {
             _webSafetyMonitor.ApplyPolicy(webPolicy);

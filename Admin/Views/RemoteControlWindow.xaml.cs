@@ -39,7 +39,7 @@ public partial class RemoteControlWindow : Window
     {
         if (!_viewModel.RemoteControlInputEnabled || !_viewModel.HasActiveSupportSession) return;
         var now = Environment.TickCount64;
-        if (now - _lastMouseMoveTicks < 35) return; // Tiết lưu mượt ~28 sự kiện/giây tránh nghẽn mạng
+        if (now - _lastMouseMoveTicks < 18) return; // ~55 Hz con trỏ cực mượt giống UltraViewer
         _lastMouseMoveTicks = now;
 
         if (TryGetNormalizedPoint(e, out var nx, out var ny))

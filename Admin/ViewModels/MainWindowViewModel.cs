@@ -128,6 +128,11 @@ public sealed class MainWindowViewModel : ObservableObject
     private bool _remoteControlInputEnabled = true;
     private bool _hasActiveSupportSession;
     private Views.RemoteControlWindow? _remoteControlWindow;
+    private string _selectedStreamQualityPreset = "Mượt chuẩn (20 FPS • 960px)";
+    private BitmapImage? _pendingSupportFrame;
+    private int _renderScheduled;
+    private readonly Queue<long> _recentFrameTicks = new();
+    private readonly object _fpsLock = new();
 
     // Activity Log Filters
     private string _logEventFilter = "Tất cả";
@@ -202,6 +207,13 @@ public sealed class MainWindowViewModel : ObservableObject
         LogEventFilterOptions = ["Tất cả", .. Enum.GetNames<AuditEventType>()];
         LogStatusFilterOptions = ["Tất cả", .. Enum.GetNames<AuditStatus>()];
         LogDayOptions = [1, 7, 30, 90];
+        StreamQualityPresets =
+        [
+            "Siêu mượt (24 FPS • 854px)",
+            "Mượt chuẩn (20 FPS • 960px)",
+            "Cân bằng (15 FPS • 1152px)",
+            "Sắc nét (10 FPS • 1280px)"
+        ];
 
         _selectedItem = NavigationItems[0];
         _servicePortText = _networkOptions.Port.ToString();
@@ -289,6 +301,7 @@ public sealed class MainWindowViewModel : ObservableObject
     public IReadOnlyList<string> LogEventFilterOptions { get; }
     public IReadOnlyList<string> LogStatusFilterOptions { get; }
     public IReadOnlyList<int> LogDayOptions { get; }
+    public IReadOnlyList<string> StreamQualityPresets { get; }
 
     public NavigationItem SelectedItem
     {
@@ -445,6 +458,17 @@ public sealed class MainWindowViewModel : ObservableObject
     public ImageSource? SupportScreenImage { get => _supportScreenImage; private set => SetProperty(ref _supportScreenImage, value); }
     public string SupportViewerStatus { get => _supportViewerStatus; private set => SetProperty(ref _supportViewerStatus, value); }
     public bool RemoteControlInputEnabled { get => _remoteControlInputEnabled; set => SetProperty(ref _remoteControlInputEnabled, value); }
+    public string SelectedStreamQualityPreset
+    {
+        get => _selectedStreamQualityPreset;
+        set
+        {
+            if (SetProperty(ref _selectedStreamQualityPreset, value))
+            {
+                _ = ApplySelectedStreamQualityAsync();
+            }
+        }
+    }
     public bool HasActiveSupportSession
     {
         get => _hasActiveSupportSession;
@@ -652,23 +676,48 @@ public sealed class MainWindowViewModel : ObservableObject
         {
             try
             {
+                // Giải mã JPEG & Freeze hoàn toàn trên luồng nền (không khóa luồng UI WPF!)
                 var bytes = Convert.FromBase64String(frame.JpegBase64);
-                RunOnUiThread(() =>
-                {
-                    _activeSupportRequestId = frame.SupportRequestId;
-                    _activeSupportDeviceId = frame.DeviceId;
-                    if (!HasActiveSupportSession) HasActiveSupportSession = true;
+                using var ms = new MemoryStream(bytes);
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
+                bmp.StreamSource = ms;
+                bmp.EndInit();
+                bmp.Freeze();
 
-                    using var ms = new MemoryStream(bytes);
-                    var bmp = new BitmapImage();
-                    bmp.BeginInit();
-                    bmp.CacheOption = BitmapCacheOption.OnLoad;
-                    bmp.StreamSource = ms;
-                    bmp.EndInit();
-                    bmp.Freeze();
-                    SupportScreenImage = bmp;
-                    SupportViewerStatus = $"Đang xem & điều khiển ({frame.Width}x{frame.Height}) — {(RemoteControlInputEnabled ? "Đang bật chuột/phím" : "Chỉ xem")} • {frame.CapturedAtUtc.ToLocalTime():HH:mm:ss}";
-                });
+                // Tính FPS thực tế trong cửa sổ trượt 2 giây gần nhất
+                double measuredFps;
+                var nowTick = Environment.TickCount64;
+                lock (_fpsLock)
+                {
+                    _recentFrameTicks.Enqueue(nowTick);
+                    while (_recentFrameTicks.Count > 0 && (nowTick - _recentFrameTicks.Peek()) > 2000)
+                    {
+                        _recentFrameTicks.Dequeue();
+                    }
+                    measuredFps = _recentFrameTicks.Count / 2.0;
+                }
+
+                // Luôn giữ khung MỚI NHẤT và bỏ qua khung cũ nếu UI đang bận -> 0 trễ tích lũy!
+                Interlocked.Exchange(ref _pendingSupportFrame, bmp);
+                if (Interlocked.Exchange(ref _renderScheduled, 1) == 0)
+                {
+                    var dispatcher = Application.Current?.Dispatcher;
+                    dispatcher?.BeginInvoke(DispatcherPriority.Render, () =>
+                    {
+                        Interlocked.Exchange(ref _renderScheduled, 0);
+                        var latest = Interlocked.Exchange(ref _pendingSupportFrame, null);
+                        if (latest is null) return;
+
+                        _activeSupportRequestId = frame.SupportRequestId;
+                        _activeSupportDeviceId = frame.DeviceId;
+                        if (!HasActiveSupportSession) HasActiveSupportSession = true;
+
+                        SupportScreenImage = latest;
+                        SupportViewerStatus = $"Đang điều khiển ({frame.Width}x{frame.Height}) • {measuredFps:F1} FPS • {(RemoteControlInputEnabled ? "Chuột/Phím BẬT" : "Chỉ xem")} • {frame.CapturedAtUtc.ToLocalTime():HH:mm:ss}";
+                    });
+                }
             }
             catch
             {
@@ -1561,11 +1610,43 @@ public sealed class MainWindowViewModel : ObservableObject
                 normalizedY,
                 wheelDelta,
                 virtualKeyCode);
-            await radmin.TryInvokeHubAsync("SendRemoteInput", cmd);
+            // Dùng SendAsync không chặn khứ hồi để thao tác chuột & phím phản hồi tức thì
+            await radmin.TrySendHubAsync("SendRemoteInput", cmd);
         }
         catch (Exception ex)
         {
             _logger.LogWarning("Gửi lệnh điều khiển từ xa thất bại: {Error}", ex.Message);
+        }
+    }
+
+    private async Task ApplySelectedStreamQualityAsync()
+    {
+        if (!HasActiveSupportSession || !_activeSupportRequestId.HasValue || !_activeSupportDeviceId.HasValue)
+        {
+            return;
+        }
+        if (_networkService is not RadminVpnNetworkService radmin)
+        {
+            return;
+        }
+
+        var (fps, width, quality) = SelectedStreamQualityPreset switch
+        {
+            var s when s.Contains("24 FPS", StringComparison.Ordinal) => (24, 854, 38),
+            var s when s.Contains("15 FPS", StringComparison.Ordinal) => (15, 1152, 54),
+            var s when s.Contains("10 FPS", StringComparison.Ordinal) => (10, 1280, 68),
+            _ => (20, 960, 44)
+        };
+
+        try
+        {
+            await radmin.TryInvokeHubAsync(
+                "UpdateSupportQuality",
+                new SupportStreamQualityDto(_activeSupportRequestId.Value, _activeSupportDeviceId.Value, fps, width, quality));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Không thể đổi mức FPS trực tiếp: {Error}", ex.Message);
         }
     }
 

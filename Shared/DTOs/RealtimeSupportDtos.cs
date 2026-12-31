@@ -83,3 +83,13 @@ public sealed record AdminInitiateSupportRequestDto(
     Guid DeviceId,
     string Subject,
     string? Description = null);
+
+/// <summary>
+/// Tùy chỉnh trực tiếp tốc độ khung hình (FPS) và độ nét khi đang điều khiển từ xa (giống UltraViewer).
+/// </summary>
+public sealed record SupportStreamQualityDto(
+    Guid SupportRequestId,
+    Guid TargetDeviceId,
+    int TargetFps,
+    int MaxWidthPx,
+    int JpegQuality);

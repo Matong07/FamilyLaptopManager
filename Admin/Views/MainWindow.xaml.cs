@@ -83,7 +83,7 @@ public partial class MainWindow : Window
     {
         if (!_viewModel.RemoteControlInputEnabled || !_viewModel.HasActiveSupportSession) return;
         var now = Environment.TickCount64;
-        if (now - _lastInlineMouseMoveTicks < 40) return;
+        if (now - _lastInlineMouseMoveTicks < 18) return;
         _lastInlineMouseMoveTicks = now;
 
         if (TryGetInlineNormalizedPoint(e, out var nx, out var ny))
