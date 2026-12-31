@@ -1,0 +1,844 @@
+<Window x:Class="FamilyLaptopManager.Admin.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Family Laptop Manager — Admin (Windows 11)"
+        Width="1120"
+        Height="740"
+        MinWidth="860"
+        MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppBackgroundBrush}"
+        Foreground="{DynamicResource PrimaryTextBrush}">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </Window.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="240" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar -->
+        <Border Grid.Column="0"
+                Background="{DynamicResource SidebarBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrushColor}"
+                BorderThickness="0,0,1,0">
+            <DockPanel Margin="16">
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,20">
+                    <TextBlock Text="Family Laptop Manager"
+                               FontSize="17"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                    <TextBlock Text="Admin • Radmin VPN Direct"
+                               FontSize="12"
+                               Margin="0,4,0,0"
+                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                    <Button Content="{Binding ThemeButtonLabel}"
+                            Command="{Binding ToggleThemeCommand}"
+                            Padding="12,8"
+                            Margin="0,0,0,8"
+                            Cursor="Hand"
+                            Background="{DynamicResource AccentSoftBrush}"
+                            Foreground="{DynamicResource AccentBrush}"
+                            BorderBrush="{DynamicResource BorderBrushColor}"
+                            BorderThickness="1" />
+                    <TextBlock Text="Phiên bản 1.3.1 (Full Authority)"
+                               FontSize="11"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               HorizontalAlignment="Center" />
+                </StackPanel>
+
+                <ListBox ItemsSource="{Binding NavigationItems}"
+                         SelectedItem="{Binding SelectedItem}"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Padding" Value="12,10" />
+                            <Setter Property="Margin" Value="0,2" />
+                            <Setter Property="Cursor" Value="Hand" />
+                            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="Bd"
+                                                Background="Transparent"
+                                                CornerRadius="6"
+                                                Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" FontSize="14" />
+                                <TextBlock Text="{Binding PhaseLabel}" FontSize="11"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- Main content -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="28">
+                <TextBlock Text="{Binding SelectedItem.Title}"
+                           FontSize="26"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                <TextBlock Text="{Binding SelectedItem.Description}"
+                           FontSize="14"
+                           Margin="0,6,0,10"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource SecondaryTextBrush}" />
+
+                <Border Background="{DynamicResource AccentSoftBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="12,8"
+                        Margin="0,0,0,16">
+                    <TextBlock Text="{Binding ManagedTargetSummary}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource AccentBrush}"
+                               TextWrapping="Wrap" />
+                </Border>
+
+                <!-- Radmin VPN Real Status Cards -->
+                <UniformGrid Columns="3" Margin="0,0,0,20">
+                    <Border Background="{DynamicResource CardBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrushColor}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="18"
+                            Margin="0,0,12,0">
+                        <StackPanel>
+                            <TextBlock Text="IP Radmin VPN cục bộ" FontSize="12"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <TextBlock Text="{Binding LocalVpnIp}" FontSize="20" FontWeight="SemiBold"
+                                       Margin="0,8,0,4"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <TextBlock Text="{Binding RadminStatusText}" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="{DynamicResource CardBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrushColor}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="18"
+                            Margin="0,0,12,0">
+                        <StackPanel>
+                            <TextBlock Text="Kiến trúc giao tiếp" FontSize="12"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <TextBlock Text="{Binding TransportModeLabel}" FontSize="18" FontWeight="SemiBold"
+                                       Margin="0,8,0,4"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <TextBlock Text="{Binding RequireHttpsLabel}" FontSize="12"
+                                       Foreground="{DynamicResource SuccessBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="{DynamicResource CardBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrushColor}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="18">
+                        <StackPanel>
+                            <TextBlock Text="Cổng dịch vụ cấu hình" FontSize="12"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <TextBlock Text="{Binding ConfiguredPort}" FontSize="20" FontWeight="SemiBold"
+                                       Margin="0,8,0,4"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <TextBlock Text="{Binding LastCheckedDisplay, StringFormat='Cập nhật lúc: {0}'}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <!-- Dashboard Hardware Telemetry Panel (Giai đoạn 5) -->
+                <Border Visibility="{Binding IsDashboardSelected, Converter={StaticResource BoolToVis}}"
+                        Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1" CornerRadius="8" Padding="20" Margin="0,0,0,20">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Thông số thiết bị thực tế (Laptop Client)" FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock Text="{Binding TelemetryCapturedAtText}" FontSize="12"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <CheckBox Content="Tự cập nhật (10s)" IsChecked="{Binding AutoRefreshEnabled}"
+                                          VerticalAlignment="Center" Margin="0,0,12,0"
+                                          Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <Button Content="Cập nhật dữ liệu" Command="{Binding RefreshDashboardCommand}"
+                                        Padding="14,7" Cursor="Hand"
+                                        Background="{DynamicResource AccentBrush}" Foreground="White" BorderThickness="0" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <UniformGrid Columns="3" Margin="0,0,0,12">
+                            <Border Background="{DynamicResource AppBackgroundBrush}" CornerRadius="6" Padding="12" Margin="0,0,8,8">
+                                <StackPanel>
+                                    <TextBlock Text="Máy / Người dùng" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <TextBlock Text="{Binding RemoteDeviceName}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="{Binding RemoteUser}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource AppBackgroundBrush}" CornerRadius="6" Padding="12" Margin="4,0,4,8">
+                                <StackPanel>
+                                    <TextBlock Text="CPU đang dùng" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <TextBlock Text="{Binding CpuPercent, StringFormat='{}{0:F1}%'}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <ProgressBar Value="{Binding CpuPercent, Mode=OneWay}" Maximum="100" Height="6" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource AppBackgroundBrush}" CornerRadius="6" Padding="12" Margin="8,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="RAM đang dùng" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <TextBlock Text="{Binding RamPercent, StringFormat='{}{0:F1}%'}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <ProgressBar Value="{Binding RamPercent, Mode=OneWay}" Maximum="100" Height="6" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource AppBackgroundBrush}" CornerRadius="6" Padding="12" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="Ổ hệ thống còn trống" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <TextBlock Text="{Binding DiskFreeGb, StringFormat='{}{0:F1} GB'}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="{Binding DiskTotalGb, StringFormat='Tổng: {0:F1} GB'}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource AppBackgroundBrush}" CornerRadius="6" Padding="12" Margin="4,0,4,0">
+                                <StackPanel>
+                                    <TextBlock Text="Pin / Nguồn điện" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <TextBlock Text="{Binding BatteryText}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource AppBackgroundBrush}" CornerRadius="6" Padding="12" Margin="8,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Thời gian hoạt động" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <TextBlock Text="{Binding UptimeText}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+                        <TextBlock Text="{Binding RemoteOsInfo, StringFormat='Hệ điều hành: {0}'}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <TextBlock Text="{Binding ClientUsageLiveText}" FontSize="12" Margin="0,4,0,0" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding RealtimeFeedText}" FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding DashboardStatusMessage}" FontSize="12" Foreground="{DynamicResource SuccessBrush}" Margin="0,4,0,12" />
+
+                        <!-- Live CPU/RAM History Polyline Chart (WPF native, Dark/Light compatible) -->
+                        <Border Background="{DynamicResource AppBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1" CornerRadius="6" Padding="12">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <TextBlock Text="Biểu đồ lịch sử CPU (Xanh dương) &amp; RAM (Xanh lá) — 0% đến 100%"
+                                               FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock Text="{Binding ChartSampleInfo}" FontSize="11" HorizontalAlignment="Right"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                                </DockPanel>
+                                <Canvas Height="96" Width="540" HorizontalAlignment="Left" ClipToBounds="True">
+                                    <Line X1="0" Y1="45" X2="540" Y2="45" Stroke="{DynamicResource BorderBrushColor}" StrokeDashArray="4 4" StrokeThickness="1" />
+                                    <Polyline Points="{Binding CpuChartPoints}" Stroke="#2563EB" StrokeThickness="2" />
+                                    <Polyline Points="{Binding RamChartPoints}" Stroke="#16A34A" StrokeThickness="2" />
+                                </Canvas>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Usage & Activity Report Panel (v1.3.0: Mở/tắt máy, Tổng giờ, App đã mở, Tải xuống) -->
+                <Border Visibility="{Binding IsReportSelected, Converter={StaticResource BoolToVis}}"
+                        Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1" CornerRadius="8" Padding="20" Margin="0,0,0,20">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <TextBlock Text="Báo cáo sử dụng máy Client (Mở/tắt máy • Ứng dụng đã mở • Tải xuống)"
+                                       FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <TextBlock Text="Số ngày:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <ComboBox ItemsSource="{Binding LogDayOptions}" SelectedItem="{Binding ReportDaysFilter}" Width="64" Margin="0,0,8,0" />
+                                <Button Content="Tải báo cáo" Command="{Binding RefreshUsageReportCommand}"
+                                        Padding="14,6" Cursor="Hand" Background="{DynamicResource AccentBrush}" Foreground="White" BorderThickness="0" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="6" Padding="12,8" Margin="0,0,0,12">
+                            <TextBlock Text="{Binding UsageReportHeadline}" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
+                        </Border>
+
+                        <TextBlock Text="1. Lịch sử mở máy / tắt máy &amp; thời lượng phiên" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,4,0,4" />
+                        <DataGrid ItemsSource="{Binding DeviceSessions}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="160" Margin="0,0,0,12">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Mở máy (UTC)" Binding="{Binding BootTimeUtc, StringFormat='{}{0:dd/MM HH:mm:ss}'}" Width="130" />
+                                <DataGridTextColumn Header="Bắt đầu phiên" Binding="{Binding SessionStartUtc, StringFormat='{}{0:dd/MM HH:mm:ss}'}" Width="130" />
+                                <DataGridTextColumn Header="Kết thúc / Tắt máy" Binding="{Binding SessionEndUtc, StringFormat='{}{0:dd/MM HH:mm:ss}'}" Width="130" />
+                                <DataGridTextColumn Header="Thời lượng (phút)" Binding="{Binding DurationMinutes, StringFormat='{}{0:F1}'}" Width="115" />
+                                <DataGridTextColumn Header="Trạng thái / Lý do" Binding="{Binding EndReason}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <TextBlock Text="2. Các ứng dụng đã mở &amp; thời gian sử dụng" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,4,0,4" />
+                        <DataGrid ItemsSource="{Binding AppUsageHistory}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="170" Margin="0,0,0,12">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Ngày" Binding="{Binding LocalDate}" Width="95" />
+                                <DataGridTextColumn Header="Ứng dụng" Binding="{Binding ApplicationName}" Width="1.8*" />
+                                <DataGridTextColumn Header="Tiến trình" Binding="{Binding ProcessName}" Width="1.2*" />
+                                <DataGridTextColumn Header="Số lần mở" Binding="{Binding LaunchCount}" Width="80" />
+                                <DataGridTextColumn Header="Thời gian (phút)" Binding="{Binding DurationMinutes, StringFormat='{}{0:F1}'}" Width="115" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <TextBlock Text="3. Lịch sử tải xuống (thư mục Downloads)" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,4,0,4" />
+                        <DataGrid ItemsSource="{Binding DownloadHistory}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="160">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Thời điểm (UTC)" Binding="{Binding DetectedAtUtc, StringFormat='{}{0:dd/MM HH:mm:ss}'}" Width="135" />
+                                <DataGridTextColumn Header="Tên tệp" Binding="{Binding FileName}" Width="2*" />
+                                <DataGridTextColumn Header="Đuôi tệp" Binding="{Binding FileExtension}" Width="85" />
+                                <DataGridTextColumn Header="Dung lượng (bytes)" Binding="{Binding FileSizeBytes, StringFormat='{}{0:N0}'}" Width="130" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Devices Panel (Giai đoạn 2 / 5) -->
+                <Border Visibility="{Binding IsDevicesSelected, Converter={StaticResource BoolToVis}}"
+                        Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1" CornerRadius="8" Padding="20" Margin="0,0,0,20">
+                    <StackPanel>
+                        <WrapPanel Margin="0,0,0,12">
+                            <Button Content="Tải danh sách thiết bị" Command="{Binding RefreshDevicesCommand}"
+                                    Padding="12,7" Margin="0,0,8,4" Cursor="Hand"
+                                    Background="{DynamicResource AccentBrush}" Foreground="White" BorderThickness="0" />
+                            <Button Content="Xoay vòng token" Command="{Binding RotateSelectedTokenCommand}"
+                                    Padding="12,7" Margin="0,0,8,4" Cursor="Hand"
+                                    Background="{DynamicResource AccentSoftBrush}" Foreground="{DynamicResource AccentBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" />
+                            <Button Content="Thu hồi / Hủy ghép nối" Command="{Binding RevokeSelectedDeviceCommand}"
+                                    Padding="12,7" Margin="0,0,8,4" Cursor="Hand"
+                                    Background="Transparent" Foreground="{DynamicResource WarningBrush}"
+                                    BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" />
+                            <Button Content="Khôi phục quyền quản lý" Command="{Binding RestoreSelectedDeviceCommand}"
+                                    Padding="12,7" Margin="0,0,8,4" Cursor="Hand"
+                                    Background="{DynamicResource SuccessBrush}" Foreground="White" BorderThickness="0" />
+                        </WrapPanel>
+                        <DataGrid ItemsSource="{Binding PairedDevices}" SelectedItem="{Binding SelectedDevice}"
+                                  AutoGenerateColumns="False" IsReadOnly="True" MinHeight="180">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Tên máy" Binding="{Binding DeviceName}" Width="1.5*" />
+                                <DataGridTextColumn Header="Vai trò" Binding="{Binding Role}" Width="0.8*" />
+                                <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="0.9*" />
+                                <DataGridTextColumn Header="IP Radmin VPN" Binding="{Binding LastKnownVpnIp}" Width="1.2*" />
+                                <DataGridCheckBoxColumn Header="Đã ghép nối" Binding="{Binding IsPaired}" Width="Auto" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="{Binding AdminActionMessage}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Screen Time Panel (Giai đoạn 6) -->
+                <Border Visibility="{Binding IsScreenTimeSelected, Converter={StaticResource BoolToVis}}"
+                        Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1" CornerRadius="8" Padding="20" Margin="0,0,0,20">
+                    <StackPanel>
+                        <TextBlock Text="Chính sách thời gian sử dụng (Screen Time)" FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                        <TextBlock Text="Không tự ý khóa máy gây mất dữ liệu. Admin có thể tạm dừng, gia hạn thêm hoặc khôi phục chính sách bất kỳ lúc nào."
+                                   FontSize="12" Margin="0,4,0,14" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <CheckBox Content="Bật giới hạn thời gian sử dụng" IsChecked="{Binding ScreenTimeEnabled}"
+                                  Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,12" />
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Giới hạn mỗi ngày (phút, 15–1440)" FontSize="12" Margin="0,0,0,4"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBox Text="{Binding DailyLimitMinutesText, UpdateSourceTrigger=PropertyChanged}" Padding="10,6" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Cảnh báo trước khi hết giờ (phút)" FontSize="12" Margin="0,0,0,4"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBox Text="{Binding WarningMinutesText, UpdateSourceTrigger=PropertyChanged}" Padding="10,6" />
+                            </StackPanel>
+                        </Grid>
+                        <WrapPanel Margin="0,0,0,12">
+                            <Button Content="Lưu chính sách" Command="{Binding SaveScreenTimePolicyCommand}"
+                                    Padding="14,7" Margin="0,0,8,6" Cursor="Hand"
+                                    Background="{DynamicResource AccentBrush}" Foreground="White" BorderThickness="0" />
+                            <Button Content="Gia hạn +30 phút" Command="{Binding ExtendScreenTimeCommand}"
+                                    Padding="12,7" Margin="0,0,8,6" Cursor="Hand"
+                                    Background="{DynamicResource SuccessBrush}" Foreground="White" BorderThickness="0" />
+                            <Button Content="Tạm dừng 60 phút" Command="{Binding PauseScreenTimeCommand}"
+                                    Padding="12,7" Margin="0,0,8,6" Cursor="Hand"
+                                    Background="{DynamicResource AccentSoftBrush}" Foreground="{DynamicResource AccentBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" />
+                            <Button Content="Khôi phục chính sách" Command="{Binding ResumeScreenTimeCommand}"
+                                    Padding="12,7" Margin="0,0,8,6" Cursor="Hand"
+                                    Background="Transparent" Foreground="{DynamicResource WarningBrush}"
+                                    BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" />
+                        </WrapPanel>
+
+                        <Border Background="{DynamicResource AppBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,8">
+                            <StackPanel>
+                                <TextBlock Text="Lịch sử dụng theo ngày trong tuần (Học tập / Giải trí)" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,8" />
+                                <WrapPanel Margin="0,0,0,8">
+                                    <ComboBox ItemsSource="{Binding DaysOfWeek}" SelectedItem="{Binding NewRuleDay}" Width="110" Margin="0,0,8,4" />
+                                    <TextBox Text="{Binding NewRuleStartText, UpdateSourceTrigger=PropertyChanged}" Width="68" Padding="6,4" Margin="0,0,6,4" ToolTip="Bắt đầu (HH:mm)" />
+                                    <TextBlock Text="–" VerticalAlignment="Center" Margin="0,0,6,4" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBox Text="{Binding NewRuleEndText, UpdateSourceTrigger=PropertyChanged}" Width="68" Padding="6,4" Margin="0,0,8,4" ToolTip="Kết thúc (HH:mm)" />
+                                    <TextBox Text="{Binding NewRuleLabel, UpdateSourceTrigger=PropertyChanged}" Width="135" Padding="6,4" Margin="0,0,8,4" />
+                                    <CheckBox Content="Giờ học" IsChecked="{Binding NewRuleIsStudy}" VerticalAlignment="Center" Margin="0,0,8,4"
+                                              Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <Button Content="+ Thêm" Command="{Binding AddScheduleRuleCommand}" Padding="10,4" Margin="0,0,6,4" Cursor="Hand"
+                                            Background="{DynamicResource AccentBrush}" Foreground="White" BorderThickness="0" />
+                                    <Button Content="Xóa dòng chọn" Command="{Binding RemoveScheduleRuleCommand}" Padding="10,4" Margin="0,0,0,4" Cursor="Hand" />
+                                </WrapPanel>
+                                <DataGrid ItemsSource="{Binding ScheduleRules}" SelectedItem="{Binding SelectedScheduleRule}"
+                                          AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="140">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Ngày" Binding="{Binding DayOfWeek}" Width="110" />
+                                        <DataGridTextColumn Header="Từ" Binding="{Binding StartTime}" Width="75" />
+                                        <DataGridTextColumn Header="Đến" Binding="{Binding EndTime}" Width="75" />
+                                        <DataGridTextColumn Header="Nhãn" Binding="{Binding Label}" Width="*" />
+                                        <DataGridCheckBoxColumn Header="Học tập" Binding="{Binding IsStudyTime}" Width="Auto" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="{Binding PolicyStatusMessage}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Applications Panel (Giai đoạn 6) -->
+                <Border Visibility="{Binding IsApplicationsSelected, Converter={StaticResource BoolToVis}}"
+                        Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1" CornerRadius="8" Padding="20" Margin="0,0,0,20">
+                    <StackPanel>
+                        <WrapPanel Margin="0,0,0,12">
+                            <Button Content="Quét ứng dụng đã cài" Command="{Binding ScanAppsCommand}"
+                                    Padding="14,7" Margin="0,0,8,4" Cursor="Hand"
+                                    Background="{DynamicResource AccentBrush}" Foreground="White" BorderThickness="0" />
+                            <ComboBox ItemsSource="{Binding AppCategories}" SelectedItem="{Binding SelectedAppCategory}"
+                                      Width="175" Margin="0,0,8,4" VerticalContentAlignment="Center" />
+                            <Button Content="Áp dụng phân loại" Command="{Binding ApplyAppCategoryCommand}"
+                                    Padding="12,7" Margin="0,0,8,4" Cursor="Hand"
+                                    Background="{DynamicResource SuccessBrush}" Foreground="White" BorderThickness="0" />
+                            <Button Content="Bật/Tắt hạn chế ứng dụng chọn" Command="{Binding ToggleAppRestrictCommand}"
+                                    Padding="12,7" Margin="0,0,8,4" Cursor="Hand"
+                                    Background="{DynamicResource AccentSoftBrush}" Foreground="{DynamicResource AccentBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" />
+                        </WrapPanel>
+                        <DataGrid ItemsSource="{Binding AppPolicies}" SelectedItem="{Binding SelectedAppPolicy}"
+                                  AutoGenerateColumns="False" IsReadOnly="True" MinHeight="220">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Ứng dụng" Binding="{Binding ApplicationName}" Width="2*" />
+                                <DataGridTextColumn Header="Nhà phát triển" Binding="{Binding Publisher}" Width="1.4*" />
+                                <DataGridTextColumn Header="Phân loại" Binding="{Binding Category}" Width="1*" />
+                                <DataGridCheckBoxColumn Header="Mới" Binding="{Binding IsNewApplication}" Width="Auto" />
+                                <DataGridCheckBoxColumn Header="Hạn chế" Binding="{Binding IsRestricted}" Width="Auto" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="{Binding PolicyStatusMessage}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Security Panel (Giai đoạn 5) -->
+                <Border Visibility="{Binding IsSecuritySelected, Converter={StaticResource BoolToVis}}"
+                        Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1" CornerRadius="8" Padding="20" Margin="0,0,0,20">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Tình trạng bảo mật &amp; bảo trì" FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock Text="{Binding SecurityCheckedAtText}" FontSize="12"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </StackPanel>
+                            <Button Content="Kiểm tra bảo mật" Command="{Binding RefreshSecurityCommand}"
+                                    HorizontalAlignment="Right" Padding="14,7" Cursor="Hand"
+                                    Background="{DynamicResource AccentBrush}" Foreground="White" BorderThickness="0" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding FirewallStatus, StringFormat='Windows Firewall: {0}'}" FontSize="13" Margin="0,3"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding DefenderStatus, StringFormat='Microsoft Defender: {0}'}" FontSize="13" Margin="0,3"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding UpdateStatus, StringFormat='Windows Update: {0}'}" FontSize="13" Margin="0,3"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding SecurityNotes}" FontSize="12" Margin="0,6,0,12"
+                                   Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" />
+                        <WrapPanel>
+                            <Button Content="Yêu cầu quét Defender" Command="{Binding RequestDefenderScanCommand}"
+                                    Padding="12,7" Margin="0,0,8,6" Cursor="Hand"
+                                    Background="{DynamicResource AccentSoftBrush}" Foreground="{DynamicResource AccentBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" />
+                            <Button Content="Kiểm tra Windows Update" Command="{Binding RequestWindowsUpdateCommand}"
+                                    Padding="12,7" Margin="0,0,8,6" Cursor="Hand"
+                                    Background="{DynamicResource AccentSoftBrush}" Foreground="{DynamicResource AccentBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" />
+                            <Button Content="Khóa màn hình ngay" Command="{Binding RequestLockScreenCommand}"
+                                    Padding="12,7" Margin="0,0,8,6" Cursor="Hand"
+                                    Background="{DynamicResource WarningBrush}" Foreground="White" BorderThickness="0" />
+                            <Button Content="Khởi động lại (60s)" Command="{Binding RequestRestartCommand}"
+                                    Padding="12,7" Margin="0,0,8,6" Cursor="Hand"
+                                    Background="Transparent" Foreground="{DynamicResource WarningBrush}"
+                                    BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" />
+                            <Button Content="Tắt máy (60s)" Command="{Binding RequestShutdownCommand}"
+                                    Padding="12,7" Margin="0,0,8,6" Cursor="Hand"
+                                    Background="Transparent" Foreground="{DynamicResource WarningBrush}"
+                                    BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding AdminActionMessage}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Margin="0,6,0,14" TextWrapping="Wrap" />
+
+                        <!-- Admin Exit Password Protection (v1.3.0) -->
+                        <Border Background="{DynamicResource AppBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1" CornerRadius="6" Padding="14">
+                            <StackPanel>
+                                <TextBlock Text="Mật khẩu Admin bảo vệ chống tắt ứng dụng Client" FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock Text="Khi đặt mật khẩu này, người dùng trên máy Client không thể bấm Thoát ứng dụng, tắt Tự khởi động hoặc Ngắt ghép nối nếu không nhập đúng mật khẩu (chỉ lưu bản băm salted SHA-256)."
+                                           FontSize="12" Margin="0,4,0,8" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <TextBox Text="{Binding NewExitPasswordInput, UpdateSourceTrigger=PropertyChanged}"
+                                             Width="240" Padding="8,6" Margin="0,0,8,0" ToolTip="Nhập mật khẩu mới (tối thiểu 6 ký tự)" />
+                                    <Button Content="Đặt / Đổi mật khẩu thoát app" Command="{Binding SetExitPasswordCommand}"
+                                            Padding="12,6" Cursor="Hand" Background="{DynamicResource AccentBrush}" Foreground="White" BorderThickness="0" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding ExitPasswordStatusMessage}" FontSize="12" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Notifications & Support Panel (Giai đoạn 7) -->
+                <Border Visibility="{Binding IsNotificationsSelected, Converter={StaticResource BoolToVis}}"
+                        Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1" CornerRadius="8" Padding="20" Margin="0,0,0,20">
+                    <StackPanel>
+                        <TextBlock Text="Gửi thông báo văn bản tới Client" FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                        <TextBlock Text="Tiêu đề" FontSize="12" Margin="0,8,0,2" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <TextBox Text="{Binding NotificationTitle, UpdateSourceTrigger=PropertyChanged}" Padding="8,6" />
+                        <TextBlock Text="Nội dung" FontSize="12" Margin="0,8,0,2" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <TextBox Text="{Binding NotificationMessage, UpdateSourceTrigger=PropertyChanged}" Padding="8,6" Height="64"
+                                 TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" />
+                        <Button Content="Gửi thông báo" Command="{Binding SendNotificationCommand}"
+                                HorizontalAlignment="Left" Padding="14,7" Margin="0,8,0,16" Cursor="Hand"
+                                Background="{DynamicResource AccentBrush}" Foreground="White" BorderThickness="0" />
+
+                        <TextBlock Text="Yêu cầu hỗ trợ từ Client (phiên hỗ trợ bắt buộc Client chấp thuận)"
+                                   FontSize="15" FontWeight="SemiBold" Margin="0,4,0,8"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                        <WrapPanel Margin="0,0,0,8">
+                            <Button Content="Tải yêu cầu hỗ trợ" Command="{Binding RefreshSupportRequestsCommand}"
+                                    Padding="12,6" Margin="0,0,8,4" Cursor="Hand"
+                                    Background="{DynamicResource AccentSoftBrush}" Foreground="{DynamicResource AccentBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" />
+                            <Button Content="Đề nghị mở phiên hỗ trợ" Command="{Binding RequestSupportSessionCommand}"
+                                    Padding="12,6" Margin="0,0,8,4" Cursor="Hand"
+                                    Background="{DynamicResource SuccessBrush}" Foreground="White" BorderThickness="0" />
+                            <Button Content="Kết thúc phiên hỗ trợ" Command="{Binding EndSupportSessionCommand}"
+                                    Padding="12,6" Margin="0,0,8,4" Cursor="Hand"
+                                    Background="Transparent" Foreground="{DynamicResource WarningBrush}"
+                                    BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" />
+                        </WrapPanel>
+                        <DataGrid ItemsSource="{Binding SupportRequests}" SelectedItem="{Binding SelectedSupportRequest}"
+                                  AutoGenerateColumns="False" IsReadOnly="True" MinHeight="140">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Tiêu đề" Binding="{Binding Subject}" Width="1.5*" />
+                                <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="0.9*" />
+                                <DataGridTextColumn Header="Phiên hỗ trợ" Binding="{Binding SessionState}" Width="1.2*" />
+                                <DataGridTextColumn Header="Mô tả" Binding="{Binding Description}" Width="2*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="{Binding SupportPanelMessage}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Margin="0,8,0,12" TextWrapping="Wrap" />
+
+                        <!-- Consented Remote Support Screen Viewer -->
+                        <Border Background="{DynamicResource AppBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1" CornerRadius="6" Padding="12">
+                            <StackPanel>
+                                <TextBlock Text="Màn hình hỗ trợ từ xa (CHỈ hiển thị khi Client đã bấm Chấp thuận)" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock Text="{Binding SupportViewerStatus}" FontSize="12" Margin="0,2,0,8"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                                <Border Background="#0F172A" CornerRadius="4" MinHeight="200" MaxHeight="360">
+                                    <Image Source="{Binding SupportScreenImage}" Stretch="Uniform" />
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Activity Logs Panel (Giai đoạn 5) -->
+                <Border Visibility="{Binding IsLogsSelected, Converter={StaticResource BoolToVis}}"
+                        Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1" CornerRadius="8" Padding="20" Margin="0,0,0,20">
+                    <StackPanel>
+                        <WrapPanel Margin="0,0,0,10">
+                            <TextBlock Text="Loại:" VerticalAlignment="Center" Margin="0,0,6,4" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <ComboBox ItemsSource="{Binding LogEventFilterOptions}" SelectedItem="{Binding LogEventFilter}" Width="155" Margin="0,0,10,4" />
+                            <TextBlock Text="Trạng thái:" VerticalAlignment="Center" Margin="0,0,6,4" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <ComboBox ItemsSource="{Binding LogStatusFilterOptions}" SelectedItem="{Binding LogStatusFilter}" Width="125" Margin="0,0,10,4" />
+                            <TextBlock Text="Số ngày:" VerticalAlignment="Center" Margin="0,0,6,4" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <ComboBox ItemsSource="{Binding LogDayOptions}" SelectedItem="{Binding LogDaysFilter}" Width="65" Margin="0,0,10,4" />
+                            <Button Content="Lọc &amp; tải nhật ký" Command="{Binding RefreshAuditLogsCommand}"
+                                    Padding="12,6" Margin="0,0,0,4" Cursor="Hand"
+                                    Background="{DynamicResource AccentBrush}" Foreground="White" BorderThickness="0" />
+                        </WrapPanel>
+                        <DataGrid ItemsSource="{Binding AuditLogs}" AutoGenerateColumns="False" IsReadOnly="True" MinHeight="220">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Thời gian (UTC)" Binding="{Binding TimestampUtc, StringFormat='{}{0:dd/MM HH:mm:ss}'}" Width="125" />
+                                <DataGridTextColumn Header="Loại" Binding="{Binding EventType}" Width="135" />
+                                <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="100" />
+                                <DataGridTextColumn Header="Người thực hiện" Binding="{Binding ActorName}" Width="115" />
+                                <DataGridTextColumn Header="Tóm tắt" Binding="{Binding Summary}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Settings Panel (Giai đoạn 3: Radmin VPN Direct) -->
+                <Border Visibility="{Binding IsSettingsSelected, Converter={StaticResource BoolToVis}}"
+                        Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="22"
+                        Margin="0,0,0,20">
+                    <StackPanel>
+                        <TextBlock Text="Cấu hình kết nối Radmin VPN (Client Windows 10)"
+                                   FontSize="17"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                        <TextBlock Text="Chỉ nhập địa chỉ IPv4 Radmin VPN của máy Client (dải 26.x.x.x) hoặc 127.0.0.1 khi kiểm thử cục bộ. Bí mật ghép nối được mã hóa bằng Windows DPAPI."
+                                   FontSize="12"
+                                   Margin="0,4,0,16"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="IP Radmin VPN của Client" FontSize="12" Margin="0,0,0,4"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBox Text="{Binding ClientVpnIp, UpdateSourceTrigger=PropertyChanged}"
+                                         Padding="10,7" FontSize="14" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Cổng HTTPS/SignalR" FontSize="12" Margin="0,0,0,4"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBox Text="{Binding ServicePortText, UpdateSourceTrigger=PropertyChanged}"
+                                         Padding="10,7" FontSize="14" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Margin="0,0,0,14">
+                            <TextBlock Text="Mã ghép nối dùng một lần (tạo trên Client)" FontSize="12" Margin="0,0,0,4"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <TextBox Text="{Binding PairingCodeInput, UpdateSourceTrigger=PropertyChanged}"
+                                     Padding="10,7" FontSize="14" Width="260" HorizontalAlignment="Left" />
+                        </StackPanel>
+
+                        <WrapPanel Margin="0,4,0,16">
+                            <Button Content="Kiểm tra kết nối" Command="{Binding TestConnectionCommand}"
+                                    Padding="14,8" Margin="0,0,8,8" Cursor="Hand"
+                                    Background="{DynamicResource AccentSoftBrush}"
+                                    Foreground="{DynamicResource AccentBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" />
+                            <Button Content="Ghép nối &amp; lưu thiết bị" Command="{Binding PairDeviceCommand}"
+                                    Padding="14,8" Margin="0,0,8,8" Cursor="Hand"
+                                    Background="{DynamicResource AccentBrush}"
+                                    Foreground="White" BorderThickness="0" />
+                            <Button Content="Kết nối SignalR" Command="{Binding ConnectCommand}"
+                                    Padding="14,8" Margin="0,0,8,8" Cursor="Hand"
+                                    Background="{DynamicResource SuccessBrush}"
+                                    Foreground="White" BorderThickness="0" />
+                            <Button Content="Ngắt kết nối" Command="{Binding DisconnectCommand}"
+                                    Padding="14,8" Margin="0,0,8,8" Cursor="Hand"
+                                    Background="{DynamicResource AccentSoftBrush}"
+                                    Foreground="{DynamicResource PrimaryTextBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" />
+                            <Button Content="Xóa ghép nối cục bộ" Command="{Binding ClearPairingCommand}"
+                                    Padding="14,8" Margin="0,0,8,8" Cursor="Hand"
+                                    Background="Transparent"
+                                    Foreground="{DynamicResource WarningBrush}"
+                                    BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" />
+                        </WrapPanel>
+
+                        <Border Background="{DynamicResource AppBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1" CornerRadius="6" Padding="14">
+                            <StackPanel>
+                                <TextBlock Text="{Binding ConnectionStateText, StringFormat='Trạng thái SignalR: {0}'}"
+                                           FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock Text="{Binding LastHeartbeatDisplay, StringFormat='Heartbeat gần nhất: {0}'}"
+                                           FontSize="12" Margin="0,4,0,0"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock Text="{Binding PairedDeviceSummary}"
+                                           FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock Text="{Binding DiagnosticMessage}"
+                                           FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource AccentBrush}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Remote Client Config (Administrator Authority Model) -->
+                        <Border Background="{DynamicResource AppBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Cấu hình Client từ xa (Administrator Authority)" FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,8" />
+                                <WrapPanel Margin="0,0,0,8">
+                                    <StackPanel Margin="0,0,12,6">
+                                        <TextBlock Text="Chu kỳ Heartbeat (giây)" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                        <TextBox Text="{Binding RemoteHeartbeatSecondsText, UpdateSourceTrigger=PropertyChanged}" Width="130" Padding="6,4" />
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,12,6">
+                                        <TextBlock Text="Chu kỳ Telemetry (giây)" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                        <TextBox Text="{Binding RemoteTelemetrySecondsText, UpdateSourceTrigger=PropertyChanged}" Width="130" Padding="6,4" />
+                                    </StackPanel>
+                                    <CheckBox Content="Giữ chính sách khi mất mạng" IsChecked="{Binding RemoteOfflinePolicyEnabled}"
+                                              VerticalAlignment="Bottom" Margin="0,0,12,10" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <CheckBox Content="Tự thông báo đổi chính sách" IsChecked="{Binding RemoteAutoNotifyEnabled}"
+                                              VerticalAlignment="Bottom" Margin="0,0,0,10" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                </WrapPanel>
+                                <Button Content="Đẩy cấu hình xuống Client" Command="{Binding SaveRemoteClientConfigCommand}"
+                                        HorizontalAlignment="Left" Padding="12,6" Cursor="Hand"
+                                        Background="{DynamicResource AccentBrush}" Foreground="White" BorderThickness="0" />
+                                <TextBlock Text="{Binding RemoteConfigStatusMessage}" FontSize="12" Margin="0,6,0,0"
+                                           Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- In-App OTA Update over Radmin VPN (v1.2.0) -->
+                        <Border Background="{DynamicResource AppBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderBrushColor}"
+                                BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,14,0,0">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <TextBlock Text="Tự cập nhật Client qua Radmin VPN (HTTPS + SHA-256)" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
+                                    <Button Content="Kiểm tra phiên bản Client" Command="{Binding CheckUpdateStatusCommand}"
+                                            HorizontalAlignment="Right" Padding="10,5" Cursor="Hand"
+                                            Background="{DynamicResource AccentSoftBrush}" Foreground="{DynamicResource AccentBrush}"
+                                            BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding ClientServerVersionText}" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock Text="{Binding StagedUpdateSummary}" FontSize="12" Margin="0,2,0,10" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Tệp gói cập nhật (.zip)" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                        <TextBox Text="{Binding SelectedUpdateZipPath}" IsReadOnly="True" Padding="8,5" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Phiên bản mục tiêu" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                        <TextBox Text="{Binding SelectedUpdateVersion, UpdateSourceTrigger=PropertyChanged}" Padding="8,5" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="{Binding SelectedUpdateSha256, StringFormat='SHA-256: {0}'}" FontSize="11"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                                <WrapPanel>
+                                    <Button Content="Chọn gói (.zip)" Command="{Binding BrowseUpdateZipCommand}"
+                                            Padding="12,6" Margin="0,0,8,6" Cursor="Hand"
+                                            Background="{DynamicResource AccentSoftBrush}" Foreground="{DynamicResource AccentBrush}"
+                                            BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" />
+                                    <Button Content="Tải lên Client (SHA-256)" Command="{Binding UploadUpdatePackageCommand}"
+                                            Padding="12,6" Margin="0,0,8,6" Cursor="Hand"
+                                            Background="{DynamicResource AccentBrush}" Foreground="White" BorderThickness="0" />
+                                    <Button Content="Áp dụng &amp; khởi động lại Client" Command="{Binding ApplyStagedUpdateCommand}"
+                                            Padding="12,6" Margin="0,0,8,6" Cursor="Hand"
+                                            Background="{DynamicResource SuccessBrush}" Foreground="White" BorderThickness="0" />
+                                    <Button Content="Hủy gói chờ" Command="{Binding CancelStagedUpdateCommand}"
+                                            Padding="12,6" Margin="0,0,0,6" Cursor="Hand"
+                                            Background="Transparent" Foreground="{DynamicResource WarningBrush}"
+                                            BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" />
+                                </WrapPanel>
+                                <TextBlock Text="{Binding UpdateStatusMessage}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource AccentBrush}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Phase Status Card -->
+                <Border Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrushColor}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="20">
+                    <StackPanel>
+                        <TextBlock Text="Family Laptop Manager v1.0.0 — Administrator-Controlled Device Management"
+                                   FontSize="16"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                        <TextBlock Text="Mô hình quản trị tập trung qua Radmin VPN (HTTPS + SignalR + JWT + DPAPI). Admin (Windows 11) quyết định và đẩy chính sách trực tiếp xuống Client (Windows 10) mà không cần phê duyệt lại cho từng thay đổi chính sách thông thường. Các thao tác gây mất dữ liệu (Restart/Shutdown/Lock) luôn có xác nhận an toàn, và mọi phiên điều khiển màn hình hỗ trợ từ xa vẫn bắt buộc có chấp thuận của người đang dùng Client."
+                                   FontSize="13"
+                                   Margin="0,8,0,16"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <Button Content="Làm mới trạng thái Radmin VPN"
+                                Command="{Binding RefreshNetworkCommand}"
+                                HorizontalAlignment="Left"
+                                Padding="16,9"
+                                Cursor="Hand"
+                                Background="{DynamicResource AccentBrush}"
+                                Foreground="White"
+                                BorderThickness="0" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>

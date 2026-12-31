@@ -1,0 +1,34 @@
+# Build outputs
+bin/
+obj/
+publish/
+publish-client-bundle/
+publish-updates/
+out/
+
+# User & IDE files
+.vs/
+*.user
+*.suo
+*.cache
+.idea/
+.vscode/
+
+# Runtime data & secrets (never commit databases, certificates, logs, or tokens)
+*.db
+*.db-shm
+*.db-wal
+*.pfx
+*.key
+*.pem
+*.cer
+*.dpapi
+certs/
+*.log
+*.jsonl
+logs/
+data/
+secrets/
+*.zip
+*.sha256
+appsettings.Local.json

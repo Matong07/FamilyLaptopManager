@@ -1,0 +1,41 @@
+====================================================================
+FAMILY LAPTOP MANAGER — HƯỚNG DẪN CÀI ĐẶT MÁY CLIENT (WIN 10)
+====================================================================
+
+Bộ cài này là bản ĐỘC LẬP (Self-Contained win-x64), KHÔNG cần cài thêm .NET 8 Runtime.
+
+Thông tin mạng Radmin VPN đã cấu hình sẵn:
+- Laptop ADMIN (Windows 11): 26.10.0.10
+- Laptop CLIENT (Windows 10): 26.10.0.20
+- Cổng HTTPS / SignalR: 5443
+
+BƯỚC 1: Kiểm tra Radmin VPN trên máy Client
+- Mở Radmin VPN, đảm bảo đã vào đúng mạng riêng và có IP 26.10.0.20.
+
+BƯỚC 2: Chạy cài đặt tự động (1 lệnh duy nhất)
+- Mở PowerShell bằng quyền Administrator (Chuột phải PowerShell -> Run as Administrator).
+- Chạy lệnh sau (thay E: bằng đúng ký tự ổ đĩa ngoài trên máy Client nếu khác):
+
+    Set-Location "E:\FamilyLaptopManager-Client"
+    powershell -ExecutionPolicy Bypass -File .\setup-client.ps1 -AdminRadminIp 26.10.0.10 -ClientRadminIp 26.10.0.20
+
+Script sẽ tự động:
+  1. Cài Server & Client vào C:\FamilyLaptopManager
+  2. Tạo chứng thư TLS hợp lệ cho IP 26.10.0.20 (không tắt kiểm tra TLS)
+  3. Mở quy tắc Windows Firewall tối thiểu: CHỈ cổng 5443/TCP từ đúng IP Admin 26.10.0.10 trên Radmin VPN
+  4. Xuất tệp công khai "flm-root-ca-from-client.cer" ngay vào ổ ngoài để mang về máy Admin
+  5. Khởi chạy Server và Client
+
+BƯỚC 3: Trên giao diện Client vừa mở
+  1. Nhấn "Đăng ký máy Client này"
+  2. Nhấn "Tạo mã ghép nối cho Admin" và ghi lại mã (XXXX-XXXX)
+
+BƯỚC 4: Cắm ổ ngoài lại vào máy Admin (Windows 11)
+  - Dùng tệp "flm-root-ca-from-client.cer" để tin cậy TLS trên Admin
+  - Mở Admin -> Settings -> nhập IP 26.10.0.20, cổng 5443 -> Kiểm tra kết nối -> nhập mã ghép nối -> Ghép nối & lưu thiết bị -> Kết nối SignalR.
+
+* Để khởi chạy lại sau khi khởi động lại máy Client:
+    powershell -ExecutionPolicy Bypass -File C:\FamilyLaptopManager\start-client.ps1
+
+* Để gỡ cài đặt hoàn toàn (chạy bằng PowerShell Administrator):
+    powershell -ExecutionPolicy Bypass -File C:\FamilyLaptopManager\uninstall-client.ps1
