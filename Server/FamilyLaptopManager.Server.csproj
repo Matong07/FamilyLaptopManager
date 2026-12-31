@@ -3,6 +3,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <RootNamespace>FamilyLaptopManager.Server</RootNamespace>
     <AssemblyName>FamilyLaptopManager.Server</AssemblyName>
+    <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

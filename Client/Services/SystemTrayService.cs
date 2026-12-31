@@ -10,6 +10,7 @@ namespace FamilyLaptopManager.Client.Services;
 public sealed class SystemTrayService : IDisposable
 {
     private readonly NotifyIcon _notifyIcon;
+    private readonly Icon? _ownedAppIcon;
     private bool _disposed;
 
     public SystemTrayService(Action showWindow, Action refreshNetwork, Action exitApplication)
@@ -20,15 +21,37 @@ public sealed class SystemTrayService : IDisposable
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Thoát hoàn toàn", null, (_, _) => exitApplication());
 
+        _ownedAppIcon = TryLoadAppIcon();
+
         _notifyIcon = new NotifyIcon
         {
             Text = "Family Laptop Manager — Client",
-            Icon = SystemIcons.Shield,
+            Icon = _ownedAppIcon ?? SystemIcons.Shield,
             ContextMenuStrip = menu,
             Visible = true
         };
 
         _notifyIcon.DoubleClick += (_, _) => showWindow();
+    }
+
+    private static Icon? TryLoadAppIcon()
+    {
+        try
+        {
+            var streamInfo = System.Windows.Application.GetResourceStream(
+                new Uri("pack://application:,,,/Assets/app-icon.ico", UriKind.Absolute));
+            if (streamInfo?.Stream is not null)
+            {
+                using var stream = streamInfo.Stream;
+                return new Icon(stream, new Size(32, 32));
+            }
+        }
+        catch
+        {
+            // Dự phòng dùng SystemIcons.Shield nếu không nạp được tài nguyên icon.
+        }
+
+        return null;
     }
 
     public void UpdateStatusTooltip(string statusText)
@@ -63,5 +86,6 @@ public sealed class SystemTrayService : IDisposable
         _disposed = true;
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
+        _ownedAppIcon?.Dispose();
     }
 }
