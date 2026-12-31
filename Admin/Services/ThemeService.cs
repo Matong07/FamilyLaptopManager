@@ -3,14 +3,15 @@ using System.Windows;
 namespace FamilyLaptopManager.Admin.Services;
 
 /// <summary>
-/// Quản lý chuyển đổi giao diện Dark Mode / Light Mode cho ứng dụng Admin (mục 8.1).
+/// Quản lý chuyển đổi giao diện Crimson Obsidian (Đỏ Đen — mặc định) / Crimson Pearl (Đỏ Trắng) cho ứng dụng Admin.
 /// </summary>
 public sealed class ThemeService
 {
     private const string LightUri = "Resources/LightTheme.xaml";
     private const string DarkUri = "Resources/DarkTheme.xaml";
 
-    public bool IsDarkMode { get; private set; }
+    // Mặc định mở ở giao diện Đỏ Đen (Crimson Obsidian)
+    public bool IsDarkMode { get; private set; } = true;
 
     public void ApplyTheme(bool darkMode)
     {
@@ -31,7 +32,7 @@ public sealed class ThemeService
         }
         else
         {
-            dictionaries.Add(replacement);
+            dictionaries.Insert(0, replacement);
         }
     }
 

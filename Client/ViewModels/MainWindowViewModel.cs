@@ -35,10 +35,15 @@ public sealed class MainWindowViewModel : ObservableObject
     private readonly ScreenTimeMonitorService _screenTimeMonitor;
     private readonly ConsentScreenShareService _screenShareService;
     private readonly ClientActivityMonitorService _activityMonitor;
+    private readonly ClientThemeService _themeService;
     private readonly NetworkOptions _networkOptions;
     private readonly ILogger<MainWindowViewModel> _logger;
 
     private string? _cachedExitPasswordHash;
+    private string _customAccentHex = "#2563EB";
+    private string _themeModeLabel = "Chế độ Tối";
+    private string _currentThemeBadge = "Xanh Dương";
+    private string _themeFeedbackText = string.Empty;
 
     private Action<string, string>? _trayNotifier;
     private ActiveSupportBannerWindow? _activeBannerWindow;
@@ -76,6 +81,7 @@ public sealed class MainWindowViewModel : ObservableObject
         ScreenTimeMonitorService screenTimeMonitor,
         ConsentScreenShareService screenShareService,
         ClientActivityMonitorService activityMonitor,
+        ClientThemeService themeService,
         IOptions<NetworkOptions> networkOptions,
         ILogger<MainWindowViewModel> logger)
     {
@@ -88,8 +94,12 @@ public sealed class MainWindowViewModel : ObservableObject
         _screenTimeMonitor = screenTimeMonitor;
         _screenShareService = screenShareService;
         _activityMonitor = activityMonitor;
+        _themeService = themeService;
         _networkOptions = networkOptions.Value;
         _logger = logger;
+
+        ThemePresets = _themeService.Presets;
+        SyncThemeUiLabels();
 
         _startWithWindows = _startupService.IsEnabled();
 
@@ -111,6 +121,9 @@ public sealed class MainWindowViewModel : ObservableObject
         RejectSupportSessionCommand = new RelayCommand<SupportRequestDto>(async r => await SubmitSessionConsentAsync(r, false));
         EndSupportSessionCommand = new RelayCommand<SupportRequestDto>(async r => await EndSupportSessionAsync(r));
         UnpairLocallyCommand = new RelayCommand(async () => await UnpairLocallyAsync(), () => !IsBusy);
+        SelectThemePresetCommand = new RelayCommand<ClientThemePreset>(ApplyThemePreset);
+        ApplyCustomHexCommand = new RelayCommand(ApplyCustomHexTheme);
+        ToggleDarkModeCommand = new RelayCommand(ToggleThemeDarkMode);
 
         WireRealtimeEvents();
         WireScreenTimeEvents();
@@ -129,6 +142,12 @@ public sealed class MainWindowViewModel : ObservableObject
     public ObservableCollection<NotificationDto> Notifications { get; }
     public ObservableCollection<SupportRequestDto> SupportRequests { get; }
     public ObservableCollection<AuditLogDto> AuditLogs { get; }
+    public IReadOnlyList<ClientThemePreset> ThemePresets { get; }
+
+    public string CustomAccentHex { get => _customAccentHex; set => SetProperty(ref _customAccentHex, value); }
+    public string ThemeModeLabel { get => _themeModeLabel; private set => SetProperty(ref _themeModeLabel, value); }
+    public string CurrentThemeBadge { get => _currentThemeBadge; private set => SetProperty(ref _currentThemeBadge, value); }
+    public string ThemeFeedbackText { get => _themeFeedbackText; private set => SetProperty(ref _themeFeedbackText, value); }
 
     public string LocalVpnIp { get => _localVpnIp; private set => SetProperty(ref _localVpnIp, value); }
     public string RadminStatusText { get => _radminStatusText; private set => SetProperty(ref _radminStatusText, value); }
@@ -231,6 +250,9 @@ public sealed class MainWindowViewModel : ObservableObject
     public ICommand RejectSupportSessionCommand { get; }
     public ICommand EndSupportSessionCommand { get; }
     public ICommand UnpairLocallyCommand { get; }
+    public ICommand SelectThemePresetCommand { get; }
+    public ICommand ApplyCustomHexCommand { get; }
+    public ICommand ToggleDarkModeCommand { get; }
 
     public void SetTrayNotifier(Action<string, string> notifier) => _trayNotifier = notifier;
 
@@ -1055,6 +1077,41 @@ public sealed class MainWindowViewModel : ObservableObject
         }
 
         return true;
+    }
+
+    private void ApplyThemePreset(ClientThemePreset? preset)
+    {
+        if (preset is null) return;
+        _themeService.ApplyPreset(preset);
+        SyncThemeUiLabels();
+        ThemeFeedbackText = $"Đã chuyển tone màu: {preset.DisplayName}";
+    }
+
+    private void ApplyCustomHexTheme()
+    {
+        if (_themeService.TryApplyCustomHex(CustomAccentHex, _themeService.IsDarkMode, out var normalized))
+        {
+            SyncThemeUiLabels();
+            ThemeFeedbackText = $"Đã áp dụng mã màu tùy chỉnh {normalized}";
+        }
+        else
+        {
+            ThemeFeedbackText = "Mã màu chưa hợp lệ — nhập dạng #RRGGBB (ví dụ #0EA5E9).";
+        }
+    }
+
+    private void ToggleThemeDarkMode()
+    {
+        _themeService.ToggleDarkMode();
+        SyncThemeUiLabels();
+        ThemeFeedbackText = _themeService.IsDarkMode ? "Đã bật chế độ nền Tối." : "Đã bật chế độ nền Sáng.";
+    }
+
+    private void SyncThemeUiLabels()
+    {
+        CustomAccentHex = _themeService.CurrentAccentHex;
+        ThemeModeLabel = _themeService.IsDarkMode ? "Nền Sáng" : "Nền Tối";
+        CurrentThemeBadge = $"{_themeService.CurrentThemeName} • {(_themeService.IsDarkMode ? "Tối" : "Sáng")}";
     }
 
     private static void RunOnUiThread(Action action)

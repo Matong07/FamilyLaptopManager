@@ -42,7 +42,7 @@ public sealed class MainWindowViewModel : ObservableObject
     private NavigationItem _selectedItem;
     private string _radminStatusText = "Đang kiểm tra...";
     private string _localVpnIp = "Chưa phát hiện";
-    private string _themeButtonLabel = "Dark Mode";
+    private string _themeButtonLabel = "Giao diện Sáng (Đỏ Trắng)";
     private DateTimeOffset _lastCheckedUtc = DateTimeOffset.UtcNow;
 
     // Settings / Radmin VPN state
@@ -156,15 +156,15 @@ public sealed class MainWindowViewModel : ObservableObject
 
         NavigationItems = new ObservableCollection<NavigationItem>
         {
-            new("dashboard", "Dashboard", "v1.3 ✓", "Thông số phần cứng thực tế, biểu đồ lịch sử CPU/RAM và thời gian sử dụng."),
-            new("report", "Usage Report", "v1.3 ✓", "Lịch sử mở/tắt máy, tổng giờ sử dụng, ứng dụng đã mở và tệp đã tải xuống."),
-            new("devices", "Devices", "v1.3 ✓", "Danh sách thiết bị ghép nối, xoay vòng token, thu hồi và khôi phục quyền."),
-            new("screentime", "Screen Time", "v1.3 ✓", "Giới hạn phút/ngày, lịch khung giờ theo ngày trong tuần, gia hạn & tạm dừng."),
-            new("applications", "Applications", "v1.3 ✓", "Quét ứng dụng đã cài, cảnh báo phần mềm mới, phân loại học tập/giải trí và hạn chế."),
-            new("security", "Security", "v1.3 ✓", "Firewall/Defender/Update, lệnh Lock/Restart/Shutdown trực tiếp và mật khẩu chống tắt app."),
-            new("notifications", "Notifications", "v1.3 ✓", "Thông báo văn bản và hỗ trợ từ xa (chia sẻ màn hình chỉ chạy khi Client chấp thuận)."),
-            new("logs", "Activity Logs", "v1.3 ✓", "Nhật ký quản trị hỗ trợ lọc theo ngày, loại sự kiện và trạng thái."),
-            new("settings", "Settings", "v1.3 ✓", "Cấu hình IP Radmin VPN, ghép nối, SignalR, cấu hình từ xa và tự cập nhật OTA.")
+            new("dashboard", "Dashboard", "v1.4 ✓", "Thông số phần cứng thực tế, biểu đồ lịch sử CPU/RAM và thời gian sử dụng."),
+            new("report", "Usage Report", "v1.4 ✓", "Lịch sử mở/tắt máy, tổng giờ sử dụng, ứng dụng đã mở và tệp đã tải xuống."),
+            new("devices", "Devices", "v1.4 ✓", "Danh sách thiết bị ghép nối, xoay vòng token, thu hồi và khôi phục quyền."),
+            new("screentime", "Screen Time", "v1.4 ✓", "Giới hạn phút/ngày, lịch khung giờ theo ngày trong tuần, gia hạn & tạm dừng."),
+            new("applications", "Applications", "v1.4 ✓", "Quét ứng dụng đã cài, cảnh báo phần mềm mới, phân loại học tập/giải trí và hạn chế."),
+            new("security", "Security", "v1.4 ✓", "Firewall/Defender/Update, lệnh Lock/Restart/Shutdown trực tiếp và mật khẩu chống tắt app."),
+            new("notifications", "Notifications", "v1.4 ✓", "Thông báo văn bản và hỗ trợ từ xa (chia sẻ màn hình chỉ chạy khi Client chấp thuận)."),
+            new("logs", "Activity Logs", "v1.4 ✓", "Nhật ký quản trị hỗ trợ lọc theo ngày, loại sự kiện và trạng thái."),
+            new("settings", "Settings", "v1.4 ✓", "Cấu hình IP Radmin VPN, ghép nối, SignalR, cấu hình từ xa và tự cập nhật OTA.")
         };
 
         PairedDevices = new ObservableCollection<DeviceInfoDto>();
@@ -1455,7 +1455,7 @@ public sealed class MainWindowViewModel : ObservableObject
     }
 
     private bool TryParsePort(out int port) => int.TryParse(ServicePortText.Trim(), out port) && port >= 1 && port <= 65535;
-    private void ToggleTheme() { _themeService.ToggleTheme(); ThemeButtonLabel = _themeService.IsDarkMode ? "Light Mode" : "Dark Mode"; }
+    private void ToggleTheme() { _themeService.ToggleTheme(); ThemeButtonLabel = _themeService.IsDarkMode ? "Giao diện Sáng (Đỏ Trắng)" : "Giao diện Tối (Đỏ Đen)"; }
 
     private static void RunOnUiThread(Action action)
     {

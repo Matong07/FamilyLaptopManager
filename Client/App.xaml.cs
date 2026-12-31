@@ -110,6 +110,7 @@ public partial class App : System.Windows.Application
             services.AddSingleton<ScreenTimeMonitorService>();
             services.AddSingleton<ConsentScreenShareService>();
             services.AddSingleton<ClientActivityMonitorService>();
+            services.AddSingleton<ClientThemeService>();
             services.AddSingleton<INetworkService>(sp =>
                 NetworkServiceFactory.Create(
                     sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<NetworkOptions>>(),
@@ -119,6 +120,9 @@ public partial class App : System.Windows.Application
             services.AddSingleton<MainWindow>();
 
             _serviceProvider = services.BuildServiceProvider();
+
+            var themeService = _serviceProvider.GetRequiredService<ClientThemeService>();
+            themeService.ApplySavedTheme();
 
             var viewModel = _serviceProvider.GetRequiredService<MainWindowViewModel>();
             _mainWindow = _serviceProvider.GetRequiredService<MainWindow>();

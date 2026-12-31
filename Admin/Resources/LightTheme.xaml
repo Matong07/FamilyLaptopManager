@@ -1,14 +1,78 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F4F6FA" />
-    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="BorderBrushColor" Color="#E2E8F0" />
-    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#0F172A" />
-    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#475569" />
-    <SolidColorBrush x:Key="AccentBrush" Color="#2563EB" />
-    <SolidColorBrush x:Key="AccentHoverBrush" Color="#1D4ED8" />
-    <SolidColorBrush x:Key="AccentSoftBrush" Color="#EFF6FF" />
-    <SolidColorBrush x:Key="SuccessBrush" Color="#16A34A" />
-    <SolidColorBrush x:Key="WarningBrush" Color="#D97706" />
+    <!-- Admin Crimson Pearl (Chế độ Sáng vẫn giữ nhận diện Đỏ - Đen) -->
+    <Color x:Key="AppBackgroundColor">#F5F3F4</Color>
+    <Color x:Key="SidebarBackgroundColor">#141419</Color>
+    <Color x:Key="CardBackgroundColor">#FFFFFF</Color>
+    <Color x:Key="CardElevatedColor">#FAF7F7</Color>
+    <Color x:Key="InputBackgroundColor">#FFFFFF</Color>
+    <Color x:Key="BorderColor">#E5DCDC</Color>
+    <Color x:Key="AccentBorderColor">#FCA5A5</Color>
+
+    <Color x:Key="PrimaryTextColor">#111116</Color>
+    <Color x:Key="SecondaryTextColor">#52525B</Color>
+
+    <Color x:Key="AccentColor">#DC2626</Color>
+    <Color x:Key="AccentHoverColor">#B91C1C</Color>
+    <Color x:Key="AccentPressedColor">#991B1B</Color>
+    <Color x:Key="AccentSoftColor">#FEF2F2</Color>
+    <Color x:Key="AccentSoftHoverColor">#FEE2E2</Color>
+    <Color x:Key="AccentSoftTextColor">#B91C1C</Color>
+
+    <Color x:Key="SuccessColor">#16A34A</Color>
+    <Color x:Key="SuccessHoverColor">#15803D</Color>
+    <Color x:Key="WarningColor">#D97706</Color>
+    <Color x:Key="WarningHoverColor">#B45309</Color>
+
+    <Color x:Key="DataGridHeaderColor">#FDF2F2</Color>
+    <Color x:Key="DataGridRowAltColor">#FAF8F8</Color>
+    <Color x:Key="DataGridHoverColor">#FEE2E2</Color>
+    <Color x:Key="DataGridSelectedColor">#FECACA</Color>
+    <Color x:Key="ScrollThumbColor">#D4C7C9</Color>
+    <Color x:Key="ScrollThumbHoverColor">#DC2626</Color>
+
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="{StaticResource AppBackgroundColor}" />
+    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />
+    <SolidColorBrush x:Key="CardBackgroundBrush" Color="{StaticResource CardBackgroundColor}" />
+    <SolidColorBrush x:Key="CardElevatedBrush" Color="{StaticResource CardElevatedColor}" />
+    <SolidColorBrush x:Key="InputBackgroundBrush" Color="{StaticResource InputBackgroundColor}" />
+    <SolidColorBrush x:Key="BorderBrushColor" Color="{StaticResource BorderColor}" />
+    <SolidColorBrush x:Key="AccentBorderBrush" Color="{StaticResource AccentBorderColor}" />
+
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="{StaticResource PrimaryTextColor}" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="{StaticResource SecondaryTextColor}" />
+
+    <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}" />
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="{StaticResource AccentPressedColor}" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="{StaticResource AccentSoftColor}" />
+    <SolidColorBrush x:Key="AccentSoftHoverBrush" Color="{StaticResource AccentSoftHoverColor}" />
+    <SolidColorBrush x:Key="AccentSoftTextBrush" Color="{StaticResource AccentSoftTextColor}" />
+
+    <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
+    <SolidColorBrush x:Key="SuccessHoverBrush" Color="{StaticResource SuccessHoverColor}" />
+    <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
+    <SolidColorBrush x:Key="WarningHoverBrush" Color="{StaticResource WarningHoverColor}" />
+
+    <SolidColorBrush x:Key="DataGridHeaderBrush" Color="{StaticResource DataGridHeaderColor}" />
+    <SolidColorBrush x:Key="DataGridRowAltBrush" Color="{StaticResource DataGridRowAltColor}" />
+    <SolidColorBrush x:Key="DataGridHoverBrush" Color="{StaticResource DataGridHoverColor}" />
+    <SolidColorBrush x:Key="DataGridSelectedBrush" Color="{StaticResource DataGridSelectedColor}" />
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="{StaticResource ScrollThumbColor}" />
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="{StaticResource ScrollThumbHoverColor}" />
+
+    <SolidColorBrush x:Key="SidebarTextBrush" Color="#F8FAFC" />
+    <SolidColorBrush x:Key="SidebarSubTextBrush" Color="#A1A1AA" />
+    <SolidColorBrush x:Key="SidebarNavHoverBrush" Color="#221519" />
+    <SolidColorBrush x:Key="SidebarNavSelectedBrush" Color="#341218" />
+
+    <LinearGradientBrush x:Key="HeaderBannerBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FEF2F2" Offset="0" />
+        <GradientStop Color="#FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#DC2626" Offset="0" />
+        <GradientStop Color="#991B1B" Offset="1" />
+    </LinearGradientBrush>
 </ResourceDictionary>

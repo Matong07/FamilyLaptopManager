@@ -1,4 +1,4 @@
-# Family Laptop Manager v1.3.1 (Radmin VPN Direct • Administrator-Controlled)
+# Family Laptop Manager v1.4.0 (Radmin VPN Direct • Administrator-Controlled)
 
 Ứng dụng quản lý laptop gia đình kết nối trực tiếp qua mạng riêng ảo **Radmin VPN** (không cần VPS hoặc server trung gian trên Internet), vận hành theo mô hình **Administrator-Controlled Device Management** an toàn và minh bạch:
 
@@ -10,6 +10,9 @@ Admin Application (Windows 11)  ──►  Radmin VPN (IPv4 26.x.x.x • HTTPS +
 
 ## Tính năng chính
 
+- **Giao diện WPF hiện đại & mượt mà (`v1.4.0`):**
+  - **Admin (Windows 11):** Tone màu **Đỏ Đen (Crimson Obsidian)** mặc định, control bo góc, hiệu ứng hover/click & chuyển mục mượt mà, hỗ trợ chuyển nhanh Đỏ Đen / Đỏ Trắng.
+  - **Client (Windows 10):** Bộ chọn **tone màu tùy ý** ngay trên thanh tiêu đề (8 bảng màu gợi ý + nhập mã màu Hex `#RRGGBB` bất kỳ + chế độ Sáng/Tối, tự lưu bền vững).
 - **Kết nối trực tiếp qua Radmin VPN:** Giao tiếp ASP.NET Core Web API + SignalR trên HTTPS (cổng `5443`) với Local CA riêng, JWT gắn `TokenVersion`, heartbeat định kỳ và tự động kết nối lại. Lớp mạng `INetworkService` tách độc lập để dễ mở rộng sang WireGuard hoặc Relay Server.
 - **Dashboard & Telemetry phần cứng thật:** Theo dõi CPU %, RAM %, dung lượng ổ đĩa, pin, uptime, biểu đồ lịch sử CPU/RAM và thời gian Screen Time thực tế.
 - **Báo cáo sử dụng minh bạch (`Usage Report`):** Ghi nhận thời điểm mở/tắt máy, tổng thời lượng phiên, danh sách ứng dụng đang mở và metadata tệp tải xuống trong `Downloads` *(tuyệt đối không ghi phím bấm, mật khẩu hay nội dung riêng tư)*.
@@ -38,7 +41,7 @@ dotnet test FamilyLaptopManager.sln -c Release --no-build
 powershell -ExecutionPolicy Bypass -File .\scripts\publish-release.ps1
 
 # Tạo bộ cài & gói cập nhật độc lập (Self-Contained) cho máy Client Windows 10
-powershell -ExecutionPolicy Bypass -File .\scripts\build-update-package.ps1 -Version "1.3.1"
+powershell -ExecutionPolicy Bypass -File .\scripts\build-update-package.ps1 -Version "1.4.0"
 ```
 
 ### Bước 2 — Cài đặt tự động trên máy Client (Windows 10)
