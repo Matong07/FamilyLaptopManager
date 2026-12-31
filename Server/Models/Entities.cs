@@ -232,6 +232,44 @@ public sealed class DownloadActivityRecord
 }
 
 /// <summary>
+/// Bản ghi lịch sử tên miền trình duyệt &amp; phát hiện tên miền cảnh báo web đỏ đen (đã loại bỏ query string/token nhạy cảm).
+/// </summary>
+public sealed class WebVisitRecord
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid DeviceId { get; set; }
+    public PairedDevice? Device { get; set; }
+
+    public string BrowserName { get; set; } = string.Empty;
+    public string Domain { get; set; } = string.Empty;
+    public string SafeUrl { get; set; } = string.Empty;
+    public string PageTitle { get; set; } = string.Empty;
+    public int VisitCount { get; set; } = 1;
+    public DateTimeOffset VisitedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public bool IsFlaggedGambling { get; set; }
+    public string? FlagReason { get; set; }
+    public string Source { get; set; } = "BrowserHistory";
+}
+
+/// <summary>
+/// Chính sách An toàn Web do Admin thiết lập (minh bạch trên Client).
+/// </summary>
+public sealed class WebSafetyPolicy
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid DeviceId { get; set; }
+    public PairedDevice? Device { get; set; }
+
+    public bool MonitoringEnabled { get; set; } = true;
+    public bool GamblingDetectionEnabled { get; set; } = true;
+    public bool DnsCacheCheckEnabled { get; set; } = true;
+    public bool BlockWithHostsEnabled { get; set; }
+    public string CustomBlockedDomainsJson { get; set; } = "[]";
+    public string CustomKeywordsJson { get; set; } = "[]";
+    public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
 /// Cặp cấu hình ứng dụng không nhạy cảm được lưu bền vững trong SQLite.
 /// Tuyệt đối không dùng bảng này cho mật khẩu hoặc token văn bản thuần.
 /// </summary>

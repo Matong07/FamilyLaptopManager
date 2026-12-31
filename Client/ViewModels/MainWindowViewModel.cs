@@ -35,6 +35,7 @@ public sealed class MainWindowViewModel : ObservableObject
     private readonly ScreenTimeMonitorService _screenTimeMonitor;
     private readonly ConsentScreenShareService _screenShareService;
     private readonly ClientActivityMonitorService _activityMonitor;
+    private readonly ClientWebSafetyMonitorService _webSafetyMonitor;
     private readonly ClientThemeService _themeService;
     private readonly NetworkOptions _networkOptions;
     private readonly ILogger<MainWindowViewModel> _logger;
@@ -63,6 +64,7 @@ public sealed class MainWindowViewModel : ObservableObject
     private string _screenTimeUsageText = "Đã dùng hôm nay: 0 phút";
     private double _screenTimeUsagePercent;
     private string _activeScheduleText = "Không có khung giờ đặc biệt hiện tại.";
+    private string _webSafetyStatusText = "An toàn duyệt web gia đình: Đang bật (chỉ đọc lịch sử tên miền & cảnh báo web đỏ đen/DNS Cache; không đọc mật khẩu/cookie).";
     private string _supportSubject = string.Empty;
     private string _supportDescription = string.Empty;
     private string _supportStatusMessage = string.Empty;
@@ -83,6 +85,7 @@ public sealed class MainWindowViewModel : ObservableObject
         ScreenTimeMonitorService screenTimeMonitor,
         ConsentScreenShareService screenShareService,
         ClientActivityMonitorService activityMonitor,
+        ClientWebSafetyMonitorService webSafetyMonitor,
         ClientThemeService themeService,
         IOptions<NetworkOptions> networkOptions,
         ILogger<MainWindowViewModel> logger)
@@ -96,6 +99,7 @@ public sealed class MainWindowViewModel : ObservableObject
         _screenTimeMonitor = screenTimeMonitor;
         _screenShareService = screenShareService;
         _activityMonitor = activityMonitor;
+        _webSafetyMonitor = webSafetyMonitor;
         _themeService = themeService;
         _networkOptions = networkOptions.Value;
         _logger = logger;
@@ -164,6 +168,7 @@ public sealed class MainWindowViewModel : ObservableObject
     public string ScreenTimeUsageText { get => _screenTimeUsageText; private set => SetProperty(ref _screenTimeUsageText, value); }
     public double ScreenTimeUsagePercent { get => _screenTimeUsagePercent; private set => SetProperty(ref _screenTimeUsagePercent, value); }
     public string ActiveScheduleText { get => _activeScheduleText; private set => SetProperty(ref _activeScheduleText, value); }
+    public string WebSafetyStatusText { get => _webSafetyStatusText; private set => SetProperty(ref _webSafetyStatusText, value); }
     public string SupportSubject { get => _supportSubject; set => SetProperty(ref _supportSubject, value); }
     public string SupportDescription { get => _supportDescription; set => SetProperty(ref _supportDescription, value); }
     public string SupportStatusMessage { get => _supportStatusMessage; private set => SetProperty(ref _supportStatusMessage, value); }
@@ -338,6 +343,22 @@ public sealed class MainWindowViewModel : ObservableObject
         radmin.RegisterHubHandler<RemoteInputCommandDto>("RemoteInputReceived", input =>
         {
             HandleRemoteInputReceived(input);
+        });
+
+        radmin.RegisterHubHandler<WebSafetyPolicyDto>("WebSafetyPolicyUpdated", webPolicy =>
+        {
+            _webSafetyMonitor.ApplyPolicy(webPolicy);
+            UpdateWebSafetyBanner(webPolicy);
+        });
+    }
+
+    private void UpdateWebSafetyBanner(WebSafetyPolicyDto p)
+    {
+        RunOnUiThread(() =>
+        {
+            WebSafetyStatusText = !p.MonitoringEnabled
+                ? "An toàn duyệt web gia đình: Đang tạm tắt bởi Admin."
+                : $"An toàn duyệt web gia đình: Đang bật (Cảnh báo đỏ đen: {(p.GamblingDetectionEnabled ? "BẬT" : "TẮT")} • Quét DNS Cache: {(p.DnsCacheCheckEnabled ? "BẬT" : "TẮT")} • Miền hạn chế riêng: {p.CustomBlockedDomains.Count} — không đọc mật khẩu/cookie).";
         });
     }
 
@@ -639,6 +660,8 @@ public sealed class MainWindowViewModel : ObservableObject
             await ConnectLocalRealtimeAsync();
             await RefreshPortalDataAsync();
             _activityMonitor.Start(localId.Value);
+            _webSafetyMonitor.PolicyChanged += (_, p) => UpdateWebSafetyBanner(p);
+            _webSafetyMonitor.Start(localId.Value);
         }
         else
         {
@@ -753,7 +776,9 @@ public sealed class MainWindowViewModel : ObservableObject
             _screenTimeMonitor.Start(completeResp.Data.DeviceId, null);
             await ConnectLocalRealtimeAsync();
             await RefreshPortalDataAsync();
+            _cachedLocalDeviceId = completeResp.Data.DeviceId;
             _activityMonitor.Start(completeResp.Data.DeviceId);
+            _webSafetyMonitor.Start(completeResp.Data.DeviceId);
 
             PairingStatusText = $"Đã đăng ký Client '{completeResp.Data.DeviceName}' (SignalR thời gian thực sẵn sàng)";
             ServiceStatusMessage = "Đăng ký định danh Client thành công! Chính sách và thông báo sẽ tự đồng bộ theo thời gian thực.";

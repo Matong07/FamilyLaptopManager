@@ -144,6 +144,49 @@ public sealed class DatabaseInitializer(
         await dbContext.Database.ExecuteSqlRawAsync(
             "CREATE INDEX IF NOT EXISTS IX_download_activities_DeviceId_DetectedAtUtc ON download_activities (DeviceId, DetectedAtUtc);",
             cancellationToken);
+
+        // Nâng cấp an toàn cho bảng An toàn Web & Lịch sử tên miền (v1.6.0)
+        await dbContext.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS web_visit_records (
+                Id TEXT NOT NULL CONSTRAINT PK_web_visit_records PRIMARY KEY,
+                DeviceId TEXT NOT NULL,
+                BrowserName TEXT NOT NULL,
+                Domain TEXT NOT NULL,
+                SafeUrl TEXT NOT NULL,
+                PageTitle TEXT NOT NULL DEFAULT '',
+                VisitCount INTEGER NOT NULL DEFAULT 1,
+                VisitedAtUtc TEXT NOT NULL,
+                IsFlaggedGambling INTEGER NOT NULL DEFAULT 0,
+                FlagReason TEXT NULL,
+                Source TEXT NOT NULL DEFAULT 'BrowserHistory'
+            );
+            """, cancellationToken);
+
+        await dbContext.Database.ExecuteSqlRawAsync(
+            "CREATE INDEX IF NOT EXISTS IX_web_visit_records_DeviceId_VisitedAtUtc ON web_visit_records (DeviceId, VisitedAtUtc);",
+            cancellationToken);
+
+        await dbContext.Database.ExecuteSqlRawAsync(
+            "CREATE INDEX IF NOT EXISTS IX_web_visit_records_DeviceId_Flagged ON web_visit_records (DeviceId, IsFlaggedGambling, VisitedAtUtc);",
+            cancellationToken);
+
+        await dbContext.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS web_safety_policies (
+                Id TEXT NOT NULL CONSTRAINT PK_web_safety_policies PRIMARY KEY,
+                DeviceId TEXT NOT NULL,
+                MonitoringEnabled INTEGER NOT NULL DEFAULT 1,
+                GamblingDetectionEnabled INTEGER NOT NULL DEFAULT 1,
+                DnsCacheCheckEnabled INTEGER NOT NULL DEFAULT 1,
+                BlockWithHostsEnabled INTEGER NOT NULL DEFAULT 0,
+                CustomBlockedDomainsJson TEXT NOT NULL DEFAULT '[]',
+                CustomKeywordsJson TEXT NOT NULL DEFAULT '[]',
+                UpdatedAtUtc TEXT NOT NULL
+            );
+            """, cancellationToken);
+
+        await dbContext.Database.ExecuteSqlRawAsync(
+            "CREATE UNIQUE INDEX IF NOT EXISTS IX_web_safety_policies_DeviceId ON web_safety_policies (DeviceId);",
+            cancellationToken);
     }
 
     private async Task PurgeExpiredAuditLogsAsync(CancellationToken cancellationToken)

@@ -20,6 +20,8 @@ public sealed class FamilyManagerDbContext(DbContextOptions<FamilyManagerDbConte
     public DbSet<DeviceSessionRecord> DeviceSessions => Set<DeviceSessionRecord>();
     public DbSet<AppUsageRecord> AppUsages => Set<AppUsageRecord>();
     public DbSet<DownloadActivityRecord> DownloadActivities => Set<DownloadActivityRecord>();
+    public DbSet<WebVisitRecord> WebVisitRecords => Set<WebVisitRecord>();
+    public DbSet<WebSafetyPolicy> WebSafetyPolicies => Set<WebSafetyPolicy>();
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -174,6 +176,29 @@ public sealed class FamilyManagerDbContext(DbContextOptions<FamilyManagerDbConte
             entity.Property(e => e.FileName).HasMaxLength(260).IsRequired();
             entity.Property(e => e.FileExtension).HasMaxLength(32);
             entity.HasIndex(e => new { e.DeviceId, e.DetectedAtUtc });
+        });
+
+        modelBuilder.Entity<WebVisitRecord>(entity =>
+        {
+            entity.ToTable("web_visit_records");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.BrowserName).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.Domain).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.SafeUrl).HasMaxLength(512).IsRequired();
+            entity.Property(e => e.PageTitle).HasMaxLength(300);
+            entity.Property(e => e.FlagReason).HasMaxLength(300);
+            entity.Property(e => e.Source).HasMaxLength(32).IsRequired();
+            entity.HasIndex(e => new { e.DeviceId, e.VisitedAtUtc });
+            entity.HasIndex(e => new { e.DeviceId, e.IsFlaggedGambling, e.VisitedAtUtc });
+        });
+
+        modelBuilder.Entity<WebSafetyPolicy>(entity =>
+        {
+            entity.ToTable("web_safety_policies");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.CustomBlockedDomainsJson).HasMaxLength(8000).IsRequired();
+            entity.Property(e => e.CustomKeywordsJson).HasMaxLength(4000).IsRequired();
+            entity.HasIndex(e => e.DeviceId).IsUnique();
         });
 
         modelBuilder.Entity<AppSetting>(entity =>

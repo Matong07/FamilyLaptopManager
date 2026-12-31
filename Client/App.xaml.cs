@@ -110,6 +110,7 @@ public partial class App : System.Windows.Application
             services.AddSingleton<ScreenTimeMonitorService>();
             services.AddSingleton<ConsentScreenShareService>();
             services.AddSingleton<ClientActivityMonitorService>();
+            services.AddSingleton<ClientWebSafetyMonitorService>();
             services.AddSingleton<ClientThemeService>();
             services.AddSingleton<INetworkService>(sp =>
                 NetworkServiceFactory.Create(
@@ -257,6 +258,10 @@ public partial class App : System.Windows.Application
         if (_serviceProvider?.GetService<ClientActivityMonitorService>() is IAsyncDisposable actDisp)
         {
             actDisp.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+        if (_serviceProvider?.GetService<ClientWebSafetyMonitorService>() is IAsyncDisposable webDisp)
+        {
+            webDisp.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
         if (_serviceProvider?.GetService<ConsentScreenShareService>() is IAsyncDisposable shareDisp)
         {

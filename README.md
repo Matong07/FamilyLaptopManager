@@ -1,4 +1,4 @@
-# Family Laptop Manager v1.5.0 (Radmin VPN Direct • Administrator-Controlled)
+# Family Laptop Manager v1.6.0 (Radmin VPN Direct • Administrator-Controlled)
 
 Ứng dụng quản lý laptop gia đình kết nối trực tiếp qua mạng riêng ảo **Radmin VPN** (không cần VPS hoặc server trung gian trên Internet), vận hành theo mô hình **Administrator-Controlled Device Management** an toàn và minh bạch:
 
@@ -18,6 +18,7 @@ Admin Application (Windows 11)  ──►  Radmin VPN (IPv4 26.x.x.x • HTTPS +
 - **Báo cáo sử dụng minh bạch (`Usage Report`):** Ghi nhận thời điểm mở/tắt máy, tổng thời lượng phiên, danh sách ứng dụng đang mở và metadata tệp tải xuống trong `Downloads` *(tuyệt đối không ghi phím bấm, mật khẩu hay nội dung riêng tư)*.
 - **Quản trị chính sách tập trung (Administrator Authority):** Thiết lập giới hạn thời gian sử dụng (`Screen Time`) kèm lịch khung giờ theo thứ trong tuần, quản lý danh sách ứng dụng cho phép/hạn chế, gửi thông báo, đẩy cấu hình Client từ xa và thu hồi/khôi phục quyền quản lý.
 - **Bảo mật & Bảo trì:** Kiểm tra trạng thái Windows Firewall, Microsoft Defender, Windows Update; hỗ trợ lệnh trực tiếp từ Admin (**Khóa màn hình ngay**, **Khởi động lại / Tắt máy có đếm ngược 60 giây**); bảo vệ chống thoát ứng dụng Client khi chưa có mật khẩu Admin (salted SHA-256 + DPAPI).
+- **An toàn Web & Phát hiện Web Đỏ Đen (`Web Safety` — `v1.6.0`):** Đọc chỉ đọc lịch sử trình duyệt (Chrome, Edge, Cốc Cốc, Brave, Firefox — tự cắt query string/token, không đọc mật khẩu hay cookie), tự động phát hiện & bắn cảnh báo thời gian thực khi truy cập trang cờ bạc/cá độ/tài xỉu (kết hợp quét **Windows DNS Cache** để phát hiện cả khi mở chế độ Ẩn danh) và quản lý danh sách tên miền/từ khóa chặn tùy chỉnh.
 - **Điều khiển & hỗ trợ màn hình từ xa có chấp thuận (giống UltraViewer):** Admin bấm 1 nút mời điều khiển từ xa; máy Client bật hộp thoại **Chấp thuận / Từ chối** rõ ràng; chỉ khi Client đồng ý mới truyền màn hình (~5 FPS kèm con trỏ chuột) và cho phép Admin điều khiển chuột/bàn phím trong cửa sổ lớn, đồng thời luôn hiển thị thanh chỉ báo đỏ cố định có nút **KẾT THÚC PHIÊN NGAY**.
 - **Tự cập nhật từ xa (OTA) qua Radmin VPN:** Đẩy gói `.zip` từ Admin sang Client qua HTTPS + JWT, kiểm tra toàn vẹn SHA-256 hai lần, chống Zip-Slip, đồng bộ an toàn bằng `robocopy` giữ nguyên chứng thư TLS, DB SQLite và cấu hình ghép nối.
 
@@ -41,7 +42,7 @@ dotnet test FamilyLaptopManager.sln -c Release --no-build
 powershell -ExecutionPolicy Bypass -File .\scripts\publish-release.ps1
 
 # Tạo bộ cài & gói cập nhật độc lập (Self-Contained) cho máy Client Windows 10
-powershell -ExecutionPolicy Bypass -File .\scripts\build-update-package.ps1 -Version "1.5.0"
+powershell -ExecutionPolicy Bypass -File .\scripts\build-update-package.ps1 -Version "1.6.0"
 ```
 
 ### Bước 2 — Cài đặt tự động trên máy Client (Windows 10)

@@ -140,6 +140,19 @@ public sealed class MainWindowViewModel : ObservableObject
     private string _newExitPasswordInput = string.Empty;
     private string _exitPasswordStatusMessage = "Đặt mật khẩu để ngăn tắt ứng dụng Client mà chưa có quyền Admin.";
 
+    // v1.6.0 Web Safety & Browsing History
+    private int _webDaysFilter = 7;
+    private string _webSearchFilter = string.Empty;
+    private bool _webOnlyFlaggedFilter;
+    private string _webSafetyHeadline = "Chưa tải dữ liệu An toàn Web — bấm 'Tải dữ liệu' để kiểm tra lịch sử duyệt web & cảnh báo đỏ đen.";
+    private bool _webMonitoringEnabled = true;
+    private bool _webGamblingDetectionEnabled = true;
+    private bool _webDnsCacheCheckEnabled = true;
+    private bool _webBlockWithHostsEnabled;
+    private string _webBlockedDomainsText = string.Empty;
+    private string _webCustomKeywordsText = string.Empty;
+    private string _webPolicyStatusMessage = "Chính sách An toàn Web áp dụng minh bạch trên Client (không đọc mật khẩu/cookie).";
+
     private SavedConnectionProfile _profile = new();
 
     public MainWindowViewModel(
@@ -161,15 +174,16 @@ public sealed class MainWindowViewModel : ObservableObject
 
         NavigationItems = new ObservableCollection<NavigationItem>
         {
-            new("dashboard", "Dashboard", "v1.5 ✓", "Thông số phần cứng thực tế, biểu đồ lịch sử CPU/RAM và thời gian sử dụng."),
-            new("report", "Usage Report", "v1.5 ✓", "Lịch sử mở/tắt máy, tổng giờ sử dụng, ứng dụng đã mở và tệp đã tải xuống."),
-            new("devices", "Devices", "v1.5 ✓", "Danh sách thiết bị ghép nối, xoay vòng token, thu hồi và khôi phục quyền."),
-            new("screentime", "Screen Time", "v1.5 ✓", "Giới hạn phút/ngày, lịch khung giờ theo ngày trong tuần, gia hạn & tạm dừng."),
-            new("applications", "Applications", "v1.5 ✓", "Quét ứng dụng đã cài, cảnh báo phần mềm mới, phân loại học tập/giải trí và hạn chế."),
-            new("security", "Security", "v1.5 ✓", "Firewall/Defender/Update, lệnh Lock/Restart/Shutdown trực tiếp và mật khẩu chống tắt app."),
-            new("notifications", "Notifications", "v1.5 ✓", "Thông báo văn bản và hỗ trợ từ xa (chia sẻ màn hình chỉ chạy khi Client chấp thuận)."),
-            new("logs", "Activity Logs", "v1.5 ✓", "Nhật ký quản trị hỗ trợ lọc theo ngày, loại sự kiện và trạng thái."),
-            new("settings", "Settings", "v1.5 ✓", "Cấu hình IP Radmin VPN, ghép nối, SignalR, cấu hình từ xa và tự cập nhật OTA.")
+            new("dashboard", "Dashboard", "v1.6 ✓", "Thông số phần cứng thực tế, biểu đồ lịch sử CPU/RAM và thời gian sử dụng."),
+            new("report", "Usage Report", "v1.6 ✓", "Lịch sử mở/tắt máy, tổng giờ sử dụng, ứng dụng đã mở và tệp đã tải xuống."),
+            new("websafety", "Web Safety", "v1.6 ✓", "Lịch sử duyệt web minh bạch, phát hiện web đỏ đen (trình duyệt + DNS Cache) & danh sách chặn."),
+            new("devices", "Devices", "v1.6 ✓", "Danh sách thiết bị ghép nối, xoay vòng token, thu hồi và khôi phục quyền."),
+            new("screentime", "Screen Time", "v1.6 ✓", "Giới hạn phút/ngày, lịch khung giờ theo ngày trong tuần, gia hạn & tạm dừng."),
+            new("applications", "Applications", "v1.6 ✓", "Quét ứng dụng đã cài, cảnh báo phần mềm mới, phân loại học tập/giải trí và hạn chế."),
+            new("security", "Security", "v1.6 ✓", "Firewall/Defender/Update, lệnh Lock/Restart/Shutdown trực tiếp và mật khẩu chống tắt app."),
+            new("notifications", "Notifications", "v1.6 ✓", "Thông báo văn bản và điều khiển từ xa (giống UltraViewer, bắt buộc Client chấp thuận)."),
+            new("logs", "Activity Logs", "v1.6 ✓", "Nhật ký quản trị hỗ trợ lọc theo ngày, loại sự kiện và trạng thái."),
+            new("settings", "Settings", "v1.6 ✓", "Cấu hình IP Radmin VPN, ghép nối, SignalR, cấu hình từ xa và tự cập nhật OTA.")
         };
 
         PairedDevices = new ObservableCollection<DeviceInfoDto>();
@@ -180,6 +194,8 @@ public sealed class MainWindowViewModel : ObservableObject
         DeviceSessions = new ObservableCollection<DeviceSessionRecordDto>();
         AppUsageHistory = new ObservableCollection<AppUsageRecordDto>();
         DownloadHistory = new ObservableCollection<DownloadActivityRecordDto>();
+        WebGamblingAlerts = new ObservableCollection<WebVisitRecordDto>();
+        WebRecentVisits = new ObservableCollection<WebVisitRecordDto>();
 
         DaysOfWeek = Enum.GetValues<DayOfWeek>();
         AppCategories = Enum.GetValues<AppCategory>();
@@ -219,6 +235,8 @@ public sealed class MainWindowViewModel : ObservableObject
         RequestShutdownCommand = new RelayCommand(async () => await RequestRemoteActionAsync(RemoteActionType.Shutdown), () => !IsBusy);
         SetExitPasswordCommand = new RelayCommand(async () => await SetAdminExitPasswordAsync(), () => !IsBusy);
         RefreshUsageReportCommand = new RelayCommand(async () => await RefreshUsageReportAsync(), () => !IsBusy);
+        RefreshWebSafetyCommand = new RelayCommand(async () => await RefreshWebSafetyAsync(), () => !IsBusy);
+        SaveWebSafetyPolicyCommand = new RelayCommand(async () => await SaveWebSafetyPolicyAsync(), () => !IsBusy);
 
         RefreshAuditLogsCommand = new RelayCommand(async () => await RefreshAuditLogsAsync(), () => !IsBusy);
 
@@ -263,6 +281,8 @@ public sealed class MainWindowViewModel : ObservableObject
     public ObservableCollection<DeviceSessionRecordDto> DeviceSessions { get; }
     public ObservableCollection<AppUsageRecordDto> AppUsageHistory { get; }
     public ObservableCollection<DownloadActivityRecordDto> DownloadHistory { get; }
+    public ObservableCollection<WebVisitRecordDto> WebGamblingAlerts { get; }
+    public ObservableCollection<WebVisitRecordDto> WebRecentVisits { get; }
 
     public IReadOnlyList<DayOfWeek> DaysOfWeek { get; }
     public IReadOnlyList<AppCategory> AppCategories { get; }
@@ -279,6 +299,7 @@ public sealed class MainWindowViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(IsDashboardSelected));
                 OnPropertyChanged(nameof(IsReportSelected));
+                OnPropertyChanged(nameof(IsWebSafetySelected));
                 OnPropertyChanged(nameof(IsDevicesSelected));
                 OnPropertyChanged(nameof(IsScreenTimeSelected));
                 OnPropertyChanged(nameof(IsApplicationsSelected));
@@ -292,6 +313,7 @@ public sealed class MainWindowViewModel : ObservableObject
 
     public bool IsDashboardSelected => SelectedItem.Key == "dashboard";
     public bool IsReportSelected => SelectedItem.Key == "report";
+    public bool IsWebSafetySelected => SelectedItem.Key == "websafety";
     public bool IsDevicesSelected => SelectedItem.Key == "devices";
     public bool IsScreenTimeSelected => SelectedItem.Key == "screentime";
     public bool IsApplicationsSelected => SelectedItem.Key == "applications";
@@ -450,6 +472,18 @@ public sealed class MainWindowViewModel : ObservableObject
     public string NewExitPasswordInput { get => _newExitPasswordInput; set => SetProperty(ref _newExitPasswordInput, value); }
     public string ExitPasswordStatusMessage { get => _exitPasswordStatusMessage; private set => SetProperty(ref _exitPasswordStatusMessage, value); }
 
+    public int WebDaysFilter { get => _webDaysFilter; set => SetProperty(ref _webDaysFilter, value); }
+    public string WebSearchFilter { get => _webSearchFilter; set => SetProperty(ref _webSearchFilter, value); }
+    public bool WebOnlyFlaggedFilter { get => _webOnlyFlaggedFilter; set => SetProperty(ref _webOnlyFlaggedFilter, value); }
+    public string WebSafetyHeadline { get => _webSafetyHeadline; private set => SetProperty(ref _webSafetyHeadline, value); }
+    public bool WebMonitoringEnabled { get => _webMonitoringEnabled; set => SetProperty(ref _webMonitoringEnabled, value); }
+    public bool WebGamblingDetectionEnabled { get => _webGamblingDetectionEnabled; set => SetProperty(ref _webGamblingDetectionEnabled, value); }
+    public bool WebDnsCacheCheckEnabled { get => _webDnsCacheCheckEnabled; set => SetProperty(ref _webDnsCacheCheckEnabled, value); }
+    public bool WebBlockWithHostsEnabled { get => _webBlockWithHostsEnabled; set => SetProperty(ref _webBlockWithHostsEnabled, value); }
+    public string WebBlockedDomainsText { get => _webBlockedDomainsText; set => SetProperty(ref _webBlockedDomainsText, value); }
+    public string WebCustomKeywordsText { get => _webCustomKeywordsText; set => SetProperty(ref _webCustomKeywordsText, value); }
+    public string WebPolicyStatusMessage { get => _webPolicyStatusMessage; private set => SetProperty(ref _webPolicyStatusMessage, value); }
+
     public DeviceInfoDto? SelectedDevice
     {
         get => _selectedDevice;
@@ -504,6 +538,8 @@ public sealed class MainWindowViewModel : ObservableObject
     public ICommand RequestShutdownCommand { get; }
     public ICommand SetExitPasswordCommand { get; }
     public ICommand RefreshUsageReportCommand { get; }
+    public ICommand RefreshWebSafetyCommand { get; }
+    public ICommand SaveWebSafetyPolicyCommand { get; }
     public ICommand RefreshAuditLogsCommand { get; }
     public ICommand SaveScreenTimePolicyCommand { get; }
     public ICommand PauseScreenTimeCommand { get; }
@@ -563,6 +599,27 @@ public sealed class MainWindowViewModel : ObservableObject
             {
                 DownloadHistory.Insert(0, dl);
                 RealtimeFeedText = $"[{dl.DetectedAtUtc.ToLocalTime():HH:mm:ss}] Client vừa tải xuống: {dl.FileName} ({dl.FileSizeBytes / 1024d:F1} KB)";
+            });
+        });
+
+        radminService.RegisterHubHandler<WebSafetyAlertEventDto>("WebSafetyAlert", alert =>
+        {
+            RunOnUiThread(() =>
+            {
+                RealtimeFeedText = $"⚠ [{alert.DetectedAtUtc.ToLocalTime():HH:mm:ss}] CẢNH BÁO WEB ĐỎ ĐEN / HẠN CHẾ: {alert.Domain} ({alert.BrowserName} • {alert.Source}) — {alert.FlagReason}";
+                WebGamblingAlerts.Insert(0, new WebVisitRecordDto(
+                    Guid.NewGuid(),
+                    alert.DeviceId,
+                    alert.BrowserName,
+                    alert.Domain,
+                    $"https://{alert.Domain}/",
+                    alert.FlagReason,
+                    1,
+                    alert.DetectedAtUtc,
+                    IsFlaggedGambling: true,
+                    alert.FlagReason,
+                    alert.Source));
+                WebSafetyHeadline = $"⚠ Vừa phát hiện truy cập nghi ngờ đỏ đen/hạn chế: {alert.Domain} ({alert.BrowserName}) lúc {alert.DetectedAtUtc.ToLocalTime():HH:mm:ss}!";
             });
         });
 
@@ -911,6 +968,103 @@ public sealed class MainWindowViewModel : ObservableObject
                 DownloadHistory.Clear();
                 foreach (var d in r.Downloads) DownloadHistory.Add(d);
             });
+        }
+        finally { IsBusy = false; }
+    }
+
+    private async Task RefreshWebSafetyAsync()
+    {
+        IsBusy = true;
+        try
+        {
+            var targetId = await ResolveTargetClientDeviceIdAsync();
+            if (!targetId.HasValue)
+            {
+                WebSafetyHeadline = "Chưa tìm thấy máy Client đang ghép nối.";
+                return;
+            }
+
+            var days = Math.Clamp(WebDaysFilter, 1, 90);
+            var encodedSearch = Uri.EscapeDataString((WebSearchFilter ?? string.Empty).Trim());
+            var summaryResp = await _networkService.GetAsync<WebSafetySummaryDto>(
+                $"/api/web-safety/summary/{targetId.Value}?days={days}&onlyFlagged={WebOnlyFlaggedFilter}&search={encodedSearch}");
+
+            var policyResp = await _networkService.GetAsync<WebSafetyPolicyDto>(
+                $"/api/web-safety/policy/{targetId.Value}");
+
+            RunOnUiThread(() =>
+            {
+                if (summaryResp.Success && summaryResp.Data is not null)
+                {
+                    var s = summaryResp.Data;
+                    WebGamblingAlerts.Clear();
+                    foreach (var a in s.GamblingAlerts) WebGamblingAlerts.Add(a);
+
+                    WebRecentVisits.Clear();
+                    foreach (var v in s.RecentVisits) WebRecentVisits.Add(v);
+
+                    WebSafetyHeadline = s.GamblingAlertCount > 0
+                        ? $"⚠ PHÁT HIỆN {s.GamblingAlertCount} LƯỢT CẢNH BÁO WEB ĐỎ ĐEN / HẠN CHẾ trong {s.DaysWindow} ngày qua! (Tổng: {s.TotalVisits} lượt • {s.UniqueDomainsCount} tên miền)"
+                        : $"An toàn trong {s.DaysWindow} ngày qua: 0 cảnh báo web đỏ đen • Tổng {s.TotalVisits} lượt truy cập ({s.UniqueDomainsCount} tên miền).";
+                }
+                else
+                {
+                    WebSafetyHeadline = $"Không tải được dữ liệu An toàn Web: {summaryResp.Message}";
+                }
+
+                if (policyResp.Success && policyResp.Data is not null)
+                {
+                    var p = policyResp.Data;
+                    WebMonitoringEnabled = p.MonitoringEnabled;
+                    WebGamblingDetectionEnabled = p.GamblingDetectionEnabled;
+                    WebDnsCacheCheckEnabled = p.DnsCacheCheckEnabled;
+                    WebBlockWithHostsEnabled = p.BlockWithHostsEnabled;
+                    WebBlockedDomainsText = string.Join(", ", p.CustomBlockedDomains);
+                    WebCustomKeywordsText = string.Join(", ", p.CustomKeywords);
+                }
+            });
+        }
+        finally { IsBusy = false; }
+    }
+
+    private async Task SaveWebSafetyPolicyAsync()
+    {
+        IsBusy = true;
+        try
+        {
+            var targetId = await ResolveTargetClientDeviceIdAsync();
+            if (!targetId.HasValue)
+            {
+                WebPolicyStatusMessage = "Chưa tìm thấy thiết bị Client đang ghép nối.";
+                return;
+            }
+
+            var domains = (WebBlockedDomainsText ?? string.Empty)
+                .Split([',', ';', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => s.Trim())
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .ToList();
+
+            var keywords = (WebCustomKeywordsText ?? string.Empty)
+                .Split([',', ';', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => s.Trim())
+                .Where(s => s.Length >= 2)
+                .ToList();
+
+            var req = new UpdateWebSafetyPolicyRequestDto(
+                WebMonitoringEnabled,
+                WebGamblingDetectionEnabled,
+                WebDnsCacheCheckEnabled,
+                WebBlockWithHostsEnabled,
+                domains,
+                keywords);
+
+            var resp = await _networkService.PostAsync<UpdateWebSafetyPolicyRequestDto, WebSafetyPolicyDto>(
+                $"/api/web-safety/policy/{targetId.Value}", req);
+
+            WebPolicyStatusMessage = resp.Success
+                ? $"Đã lưu & đẩy chính sách An toàn Web xuống Client ({domains.Count} tên miền hạn chế, {keywords.Count} từ khóa)."
+                : $"Lưu chính sách thất bại: {resp.Message}";
         }
         finally { IsBusy = false; }
     }
