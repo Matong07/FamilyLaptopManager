@@ -15,7 +15,7 @@ public partial class ActiveSupportBannerWindow : Window
     {
         InitializeComponent();
         _onEndRequested = onEndRequested;
-        BannerText.Text = $"● ĐANG CHIA SẺ MÀN HÌNH HỖ TRỢ: {subject}";
+        BannerText.Text = $"● ADMIN ĐANG XEM & ĐIỀU KHIỂN MÀN HÌNH: {subject}";
 
         // Đặt gọn ở mép trên giữa màn hình chính
         Left = (SystemParameters.PrimaryScreenWidth - Width) / 2;

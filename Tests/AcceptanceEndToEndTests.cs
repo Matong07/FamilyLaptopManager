@@ -213,16 +213,27 @@ public sealed class AcceptanceEndToEndTests : IAsyncLifetime
         Assert.False(adminSelfConsent.Success);
         Assert.Equal("CLIENT_CONSENT_REQUIRED", adminSelfConsent.ErrorCode);
 
-        // Client chấp thuận -> Active, kiểm chứng SignalR chuyển tiếp khung hình CHỈ khi Active!
+        // Client chấp thuận -> Active, kiểm chứng SignalR chuyển tiếp khung hình & chuột/bàn phím CHỈ khi Active!
         var frameReceivedTcs = new TaskCompletionSource<SupportScreenFrameDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var inputReceivedTcs = new TaskCompletionSource<RemoteInputCommandDto>(TaskCreationOptions.RunContinuationsAsynchronously);
         adminNetwork.RegisterHubHandler<SupportScreenFrameDto>("SupportFrameReceived", f => frameReceivedTcs.TrySetResult(f));
+        clientNetwork.RegisterHubHandler<RemoteInputCommandDto>("RemoteInputReceived", cmd => inputReceivedTcs.TrySetResult(cmd));
 
         await adminNetwork.ConnectAsync(_radminOrLoopbackHost, _port);
         await clientNetwork.ConnectAsync("127.0.0.1", _port);
 
-        // TRƯỚC khi chấp thuận (WaitingClientConsent): gửi khung hình PHẢI bị Server chặn!
+        // Admin chủ động mời nhanh qua /admin-invite phải dừng ở WaitingClientConsent (không bao giờ tự Active!)
+        var inviteResp = await adminNetwork.PostAsync<AdminInitiateSupportRequestDto, SupportRequestDto>(
+            "/api/support-requests/admin-invite",
+            new AdminInitiateSupportRequestDto(clientId, "Mời điều khiển UltraViewer", "Cần hỗ trợ thao tác."));
+        Assert.True(inviteResp.Success, inviteResp.Message);
+        Assert.Equal(SupportSessionState.WaitingClientConsent, inviteResp.Data!.SessionState);
+
+        // TRƯỚC khi chấp thuận (WaitingClientConsent): gửi khung hình VÀ gửi chuột/phím PHẢI bị Server chặn!
         var sampleFrame = new SupportScreenFrameDto(reqId, clientId, 320, 180, Convert.ToBase64String([1, 2, 3, 4]), DateTimeOffset.UtcNow);
+        var sampleClick = new RemoteInputCommandDto(reqId, clientId, RemoteInputEventType.LeftDown, 0.42, 0.73);
         await Assert.ThrowsAnyAsync<Exception>(() => clientNetwork.InvokeHubAsync("PublishSupportFrame", sampleFrame));
+        await Assert.ThrowsAnyAsync<Exception>(() => adminNetwork.InvokeHubAsync("SendRemoteInput", sampleClick));
 
         // Client chấp thuận -> Active
         var clientAccept = await clientNetwork.PostAsync<SupportSessionConsentDto, SupportRequestDto>(
@@ -230,18 +241,29 @@ public sealed class AcceptanceEndToEndTests : IAsyncLifetime
         Assert.True(clientAccept.Success);
         Assert.Equal(SupportSessionState.Active, clientAccept.Data!.SessionState);
 
-        // TRONG phiên Active: khung hình truyền thành công tới Admin!
+        // TRONG phiên Active: khung hình truyền tới Admin VÀ lệnh chuột/phím từ Admin truyền tới Client!
         await clientNetwork.InvokeHubAsync("PublishSupportFrame", sampleFrame);
         var receivedFrame = await frameReceivedTcs.Task.WaitAsync(TimeSpan.FromSeconds(8));
         Assert.Equal(reqId, receivedFrame.SupportRequestId);
 
-        // Client kết thúc -> EndedByClient, gửi khung hình sau khi kết thúc PHẢI bị chặn lại!
+        // Client tự gửi lệnh điều khiển phải bị từ chối (chỉ Admin được gửi SendRemoteInput)
+        await Assert.ThrowsAnyAsync<Exception>(() => clientNetwork.InvokeHubAsync("SendRemoteInput", sampleClick));
+
+        await adminNetwork.InvokeHubAsync("SendRemoteInput", sampleClick);
+        var receivedInput = await inputReceivedTcs.Task.WaitAsync(TimeSpan.FromSeconds(8));
+        Assert.Equal(reqId, receivedInput.SupportRequestId);
+        Assert.Equal(RemoteInputEventType.LeftDown, receivedInput.EventType);
+        Assert.InRange(receivedInput.NormalizedX, 0.41, 0.43);
+        Assert.InRange(receivedInput.NormalizedY, 0.72, 0.74);
+
+        // Client kết thúc -> EndedByClient, gửi khung hình & điều khiển sau khi kết thúc PHẢI bị chặn lại tức thì!
         var clientEnd = await clientNetwork.PostAsync<object, SupportRequestDto>(
             $"/api/support-requests/{reqId}/end-session", new { });
         Assert.True(clientEnd.Success);
         Assert.Equal(SupportSessionState.EndedByClient, clientEnd.Data!.SessionState);
 
         await Assert.ThrowsAnyAsync<Exception>(() => clientNetwork.InvokeHubAsync("PublishSupportFrame", sampleFrame));
+        await Assert.ThrowsAnyAsync<Exception>(() => adminNetwork.InvokeHubAsync("SendRemoteInput", sampleClick));
 
         await clientNetwork.DisconnectAsync();
         await adminNetwork.DisconnectAsync();

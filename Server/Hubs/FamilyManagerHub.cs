@@ -185,6 +185,57 @@ public sealed class FamilyManagerHub(
         await Clients.Others.SendAsync("SupportFrameReceived", frame);
     }
 
+    /// <summary>
+    /// Chuyển tiếp lệnh điều khiển chuột / bàn phím từ xa (giống UltraViewer) CHỈ KHI:
+    /// 1) Người gửi có vai trò Admin đã xác thực, VÀ
+    /// 2) Phiên hỗ trợ trong SQLite đang ở trạng thái SupportSessionState.Active (Client đã bấm Chấp thuận).
+    /// Tuyệt đối không ghi log nội dung phím bấm; chỉ ghi audit khi có truy cập trái phép.
+    /// </summary>
+    public async Task SendRemoteInput(RemoteInputCommandDto input)
+    {
+        var callerId = TryGetCallerDeviceId();
+        var isAdmin = Context.User?.IsInRole(nameof(DeviceRole.Admin)) == true;
+
+        if (!isAdmin || !callerId.HasValue)
+        {
+            await auditLogger.LogAsync(
+                AuditEventType.AuthorizationDenied,
+                AuditStatus.Denied,
+                Context.User?.FindFirst(AuthConstants.ClaimDeviceName)?.Value ?? "Unknown",
+                "Từ chối lệnh điều khiển từ xa vì thiết bị gửi không có quyền Admin.",
+                deviceId: callerId);
+            throw new HubException("ADMIN_ROLE_REQUIRED");
+        }
+
+        var session = await dbContext.SupportRequests
+            .AsNoTracking()
+            .FirstOrDefaultAsync(r => r.Id == input.SupportRequestId && r.DeviceId == input.TargetDeviceId);
+
+        if (session is null || session.SessionState != SupportSessionState.Active)
+        {
+            await auditLogger.LogAsync(
+                AuditEventType.AuthorizationDenied,
+                AuditStatus.Denied,
+                Context.User?.FindFirst(AuthConstants.ClaimDeviceName)?.Value ?? "Admin",
+                "Chặn lệnh điều khiển từ xa vì phiên hỗ trợ KHÔNG ở trạng thái Active (chưa có chấp thuận của Client hoặc đã kết thúc).",
+                deviceId: input.TargetDeviceId);
+            throw new HubException("SUPPORT_SESSION_NOT_ACTIVE");
+        }
+
+        var clampedX = double.IsFinite(input.NormalizedX) ? Math.Clamp(input.NormalizedX, 0.0, 1.0) : 0.0;
+        var clampedY = double.IsFinite(input.NormalizedY) ? Math.Clamp(input.NormalizedY, 0.0, 1.0) : 0.0;
+        var clampedWheel = Math.Clamp(input.WheelDelta, -1200, 1200);
+
+        var sanitized = input with
+        {
+            NormalizedX = clampedX,
+            NormalizedY = clampedY,
+            WheelDelta = clampedWheel
+        };
+
+        await Clients.Others.SendAsync("RemoteInputReceived", sanitized);
+    }
+
     private Guid? TryGetCallerDeviceId()
     {
         var text = Context.User?.FindFirst(AuthConstants.ClaimDeviceId)?.Value;

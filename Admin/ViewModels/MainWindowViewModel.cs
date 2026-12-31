@@ -123,6 +123,11 @@ public sealed class MainWindowViewModel : ObservableObject
     private SupportRequestDto? _selectedSupportRequest;
     private ImageSource? _supportScreenImage;
     private string _supportViewerStatus = "Chưa có phiên chia sẻ màn hình đang hoạt động (chỉ hiển thị khi Client bấm Chấp thuận).";
+    private Guid? _activeSupportRequestId;
+    private Guid? _activeSupportDeviceId;
+    private bool _remoteControlInputEnabled = true;
+    private bool _hasActiveSupportSession;
+    private Views.RemoteControlWindow? _remoteControlWindow;
 
     // Activity Log Filters
     private string _logEventFilter = "Tất cả";
@@ -156,15 +161,15 @@ public sealed class MainWindowViewModel : ObservableObject
 
         NavigationItems = new ObservableCollection<NavigationItem>
         {
-            new("dashboard", "Dashboard", "v1.4 ✓", "Thông số phần cứng thực tế, biểu đồ lịch sử CPU/RAM và thời gian sử dụng."),
-            new("report", "Usage Report", "v1.4 ✓", "Lịch sử mở/tắt máy, tổng giờ sử dụng, ứng dụng đã mở và tệp đã tải xuống."),
-            new("devices", "Devices", "v1.4 ✓", "Danh sách thiết bị ghép nối, xoay vòng token, thu hồi và khôi phục quyền."),
-            new("screentime", "Screen Time", "v1.4 ✓", "Giới hạn phút/ngày, lịch khung giờ theo ngày trong tuần, gia hạn & tạm dừng."),
-            new("applications", "Applications", "v1.4 ✓", "Quét ứng dụng đã cài, cảnh báo phần mềm mới, phân loại học tập/giải trí và hạn chế."),
-            new("security", "Security", "v1.4 ✓", "Firewall/Defender/Update, lệnh Lock/Restart/Shutdown trực tiếp và mật khẩu chống tắt app."),
-            new("notifications", "Notifications", "v1.4 ✓", "Thông báo văn bản và hỗ trợ từ xa (chia sẻ màn hình chỉ chạy khi Client chấp thuận)."),
-            new("logs", "Activity Logs", "v1.4 ✓", "Nhật ký quản trị hỗ trợ lọc theo ngày, loại sự kiện và trạng thái."),
-            new("settings", "Settings", "v1.4 ✓", "Cấu hình IP Radmin VPN, ghép nối, SignalR, cấu hình từ xa và tự cập nhật OTA.")
+            new("dashboard", "Dashboard", "v1.5 ✓", "Thông số phần cứng thực tế, biểu đồ lịch sử CPU/RAM và thời gian sử dụng."),
+            new("report", "Usage Report", "v1.5 ✓", "Lịch sử mở/tắt máy, tổng giờ sử dụng, ứng dụng đã mở và tệp đã tải xuống."),
+            new("devices", "Devices", "v1.5 ✓", "Danh sách thiết bị ghép nối, xoay vòng token, thu hồi và khôi phục quyền."),
+            new("screentime", "Screen Time", "v1.5 ✓", "Giới hạn phút/ngày, lịch khung giờ theo ngày trong tuần, gia hạn & tạm dừng."),
+            new("applications", "Applications", "v1.5 ✓", "Quét ứng dụng đã cài, cảnh báo phần mềm mới, phân loại học tập/giải trí và hạn chế."),
+            new("security", "Security", "v1.5 ✓", "Firewall/Defender/Update, lệnh Lock/Restart/Shutdown trực tiếp và mật khẩu chống tắt app."),
+            new("notifications", "Notifications", "v1.5 ✓", "Thông báo văn bản và hỗ trợ từ xa (chia sẻ màn hình chỉ chạy khi Client chấp thuận)."),
+            new("logs", "Activity Logs", "v1.5 ✓", "Nhật ký quản trị hỗ trợ lọc theo ngày, loại sự kiện và trạng thái."),
+            new("settings", "Settings", "v1.5 ✓", "Cấu hình IP Radmin VPN, ghép nối, SignalR, cấu hình từ xa và tự cập nhật OTA.")
         };
 
         PairedDevices = new ObservableCollection<DeviceInfoDto>();
@@ -230,8 +235,10 @@ public sealed class MainWindowViewModel : ObservableObject
 
         SendNotificationCommand = new RelayCommand(async () => await SendNotificationAsync(), () => !IsBusy);
         RefreshSupportRequestsCommand = new RelayCommand(async () => await RefreshSupportRequestsAsync(), () => !IsBusy);
+        InviteRemoteControlCommand = new RelayCommand(async () => await InviteRemoteControlAsync(), () => !IsBusy);
         RequestSupportSessionCommand = new RelayCommand(async () => await RequestSupportSessionAsync(), () => !IsBusy && SelectedSupportRequest is not null);
-        EndSupportSessionCommand = new RelayCommand(async () => await EndSupportSessionAsync(), () => !IsBusy && SelectedSupportRequest is not null);
+        EndSupportSessionCommand = new RelayCommand(async () => await EndSupportSessionAsync(), () => !IsBusy && (SelectedSupportRequest is not null || HasActiveSupportSession));
+        OpenRemoteControlWindowCommand = new RelayCommand(OpenRemoteControlWindow, () => HasActiveSupportSession || SupportScreenImage is not null);
 
         _autoRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         _autoRefreshTimer.Tick += async (_, _) =>
@@ -415,6 +422,18 @@ public sealed class MainWindowViewModel : ObservableObject
     public string SupportPanelMessage { get => _supportPanelMessage; private set => SetProperty(ref _supportPanelMessage, value); }
     public ImageSource? SupportScreenImage { get => _supportScreenImage; private set => SetProperty(ref _supportScreenImage, value); }
     public string SupportViewerStatus { get => _supportViewerStatus; private set => SetProperty(ref _supportViewerStatus, value); }
+    public bool RemoteControlInputEnabled { get => _remoteControlInputEnabled; set => SetProperty(ref _remoteControlInputEnabled, value); }
+    public bool HasActiveSupportSession
+    {
+        get => _hasActiveSupportSession;
+        private set
+        {
+            if (SetProperty(ref _hasActiveSupportSession, value))
+            {
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
+    }
     public SupportRequestDto? SelectedSupportRequest
     {
         get => _selectedSupportRequest;
@@ -497,8 +516,10 @@ public sealed class MainWindowViewModel : ObservableObject
     public ICommand ApplyAppCategoryCommand { get; }
     public ICommand SendNotificationCommand { get; }
     public ICommand RefreshSupportRequestsCommand { get; }
+    public ICommand InviteRemoteControlCommand { get; }
     public ICommand RequestSupportSessionCommand { get; }
     public ICommand EndSupportSessionCommand { get; }
+    public ICommand OpenRemoteControlWindowCommand { get; }
 
     private void WireRealtimeEvents()
     {
@@ -551,12 +572,21 @@ public sealed class MainWindowViewModel : ObservableObject
             {
                 if (updated.SessionState != SupportSessionState.Active)
                 {
+                    if (_activeSupportRequestId == updated.Id)
+                    {
+                        _activeSupportRequestId = null;
+                        _activeSupportDeviceId = null;
+                        HasActiveSupportSession = false;
+                    }
                     SupportScreenImage = null;
-                    SupportViewerStatus = $"Phiên '{updated.Subject}': trạng thái {updated.SessionState} (màn hình đã ngắt).";
+                    SupportViewerStatus = $"Phiên '{updated.Subject}': trạng thái {updated.SessionState} (màn hình & điều khiển đã ngắt).";
                 }
                 else
                 {
-                    SupportViewerStatus = $"Phiên '{updated.Subject}' ĐÃ ĐƯỢC CLIENT CHẤP THUẬN — đang nhận khung hình...";
+                    _activeSupportRequestId = updated.Id;
+                    _activeSupportDeviceId = updated.DeviceId;
+                    HasActiveSupportSession = true;
+                    SupportViewerStatus = $"Phiên '{updated.Subject}' ĐÃ ĐƯỢC CLIENT CHẤP THUẬN — đang nhận màn hình & sẵn sàng điều khiển!";
                 }
             });
         });
@@ -568,6 +598,10 @@ public sealed class MainWindowViewModel : ObservableObject
                 var bytes = Convert.FromBase64String(frame.JpegBase64);
                 RunOnUiThread(() =>
                 {
+                    _activeSupportRequestId = frame.SupportRequestId;
+                    _activeSupportDeviceId = frame.DeviceId;
+                    if (!HasActiveSupportSession) HasActiveSupportSession = true;
+
                     using var ms = new MemoryStream(bytes);
                     var bmp = new BitmapImage();
                     bmp.BeginInit();
@@ -576,7 +610,7 @@ public sealed class MainWindowViewModel : ObservableObject
                     bmp.EndInit();
                     bmp.Freeze();
                     SupportScreenImage = bmp;
-                    SupportViewerStatus = $"Đang xem màn hình hỗ trợ ({frame.Width}x{frame.Height}) — cập nhật lúc {frame.CapturedAtUtc.ToLocalTime():HH:mm:ss}";
+                    SupportViewerStatus = $"Đang xem & điều khiển ({frame.Width}x{frame.Height}) — {(RemoteControlInputEnabled ? "Đang bật chuột/phím" : "Chỉ xem")} • {frame.CapturedAtUtc.ToLocalTime():HH:mm:ss}";
                 });
             }
             catch
@@ -1294,11 +1328,134 @@ public sealed class MainWindowViewModel : ObservableObject
                 foreach (var r in resp.Data) SupportRequests.Add(r);
 
                 var active = resp.Data.FirstOrDefault(r => r.SessionState == SupportSessionState.Active);
-                if (active is not null && SupportScreenImage is null)
+                if (active is not null)
                 {
-                    SupportViewerStatus = $"Phiên '{active.Subject}' đang Active (SignalR: {ConnectionStateText}) — đang chờ khung hình từ Client...";
+                    _activeSupportRequestId = active.Id;
+                    _activeSupportDeviceId = active.DeviceId;
+                    HasActiveSupportSession = true;
+                    if (SupportScreenImage is null)
+                    {
+                        SupportViewerStatus = $"Phiên '{active.Subject}' đang Active (SignalR: {ConnectionStateText}) — đang chờ khung hình từ Client...";
+                    }
+                }
+                else
+                {
+                    _activeSupportRequestId = null;
+                    _activeSupportDeviceId = null;
+                    HasActiveSupportSession = false;
                 }
             });
+        }
+        finally { IsBusy = false; }
+    }
+
+    private async Task InviteRemoteControlAsync()
+    {
+        IsBusy = true;
+        try
+        {
+            var deviceId = await ResolveTargetClientDeviceIdAsync();
+            if (!deviceId.HasValue)
+            {
+                SupportPanelMessage = "Chưa tìm thấy thiết bị Client đang ghép nối.";
+                return;
+            }
+
+            await EnsureRealtimeConnectedAsync();
+            var req = new AdminInitiateSupportRequestDto(
+                deviceId.Value,
+                "Hỗ trợ & điều khiển từ xa (UltraViewer Mode)",
+                "Admin mời mở phiên xem màn hình và điều khiển chuột/bàn phím hỗ trợ. Vui lòng bấm Chấp thuận trên hộp thoại.");
+            var resp = await _networkService.PostAsync<AdminInitiateSupportRequestDto, SupportRequestDto>(
+                "/api/support-requests/admin-invite", req);
+
+            SupportPanelMessage = resp.Success
+                ? resp.Message
+                : $"Không thể gửi lời mời điều khiển từ xa: {resp.Message}";
+
+            await RefreshSupportRequestsAsync();
+            if (resp.Success && resp.Data is not null)
+            {
+                RunOnUiThread(() =>
+                {
+                    SelectedSupportRequest = SupportRequests.FirstOrDefault(r => r.Id == resp.Data.Id);
+                    SupportViewerStatus = "Đã gửi lời mời điều khiển từ xa — đang chờ người dùng Client bấm Chấp thuận trên hộp thoại...";
+                });
+            }
+        }
+        finally { IsBusy = false; }
+    }
+
+    public async Task SendRemoteInputAsync(
+        RemoteInputEventType eventType,
+        double normalizedX,
+        double normalizedY,
+        int wheelDelta = 0,
+        ushort virtualKeyCode = 0)
+    {
+        if (!RemoteControlInputEnabled || !HasActiveSupportSession) return;
+        if (!_activeSupportRequestId.HasValue || !_activeSupportDeviceId.HasValue) return;
+        if (_networkService is not RadminVpnNetworkService radmin) return;
+
+        try
+        {
+            var cmd = new RemoteInputCommandDto(
+                _activeSupportRequestId.Value,
+                _activeSupportDeviceId.Value,
+                eventType,
+                normalizedX,
+                normalizedY,
+                wheelDelta,
+                virtualKeyCode);
+            await radmin.TryInvokeHubAsync("SendRemoteInput", cmd);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Gửi lệnh điều khiển từ xa thất bại: {Error}", ex.Message);
+        }
+    }
+
+    private void OpenRemoteControlWindow()
+    {
+        RunOnUiThread(() =>
+        {
+            if (_remoteControlWindow is { IsLoaded: true })
+            {
+                if (_remoteControlWindow.WindowState == WindowState.Minimized)
+                {
+                    _remoteControlWindow.WindowState = WindowState.Normal;
+                }
+                _remoteControlWindow.Activate();
+                return;
+            }
+
+            _remoteControlWindow = new Views.RemoteControlWindow(this);
+            _remoteControlWindow.Closed += (_, _) => _remoteControlWindow = null;
+            _remoteControlWindow.Show();
+        });
+    }
+
+    public async Task EndActiveSupportSessionAsync()
+    {
+        var targetId = _activeSupportRequestId ?? SelectedSupportRequest?.Id;
+        if (!targetId.HasValue) return;
+
+        IsBusy = true;
+        try
+        {
+            if (!await EnsureAuthenticatedEndpointAsync()) return;
+            var resp = await _networkService.PostAsync<object, SupportRequestDto>(
+                $"/api/support-requests/{targetId.Value}/end-session", new { });
+            SupportPanelMessage = resp.Success ? resp.Message : $"Thất bại: {resp.Message}";
+            RunOnUiThread(() =>
+            {
+                _activeSupportRequestId = null;
+                _activeSupportDeviceId = null;
+                HasActiveSupportSession = false;
+                SupportScreenImage = null;
+                SupportViewerStatus = "Đã kết thúc phiên chia sẻ & điều khiển màn hình.";
+            });
+            await RefreshSupportRequestsAsync();
         }
         finally { IsBusy = false; }
     }
@@ -1323,22 +1480,7 @@ public sealed class MainWindowViewModel : ObservableObject
 
     private async Task EndSupportSessionAsync()
     {
-        if (SelectedSupportRequest is null) return;
-        IsBusy = true;
-        try
-        {
-            if (!await EnsureAuthenticatedEndpointAsync()) { SupportPanelMessage = "Chưa kết nối Client."; return; }
-            var resp = await _networkService.PostAsync<object, SupportRequestDto>(
-                $"/api/support-requests/{SelectedSupportRequest.Id}/end-session", new { });
-            SupportPanelMessage = resp.Success ? resp.Message : $"Thất bại: {resp.Message}";
-            RunOnUiThread(() =>
-            {
-                SupportScreenImage = null;
-                SupportViewerStatus = "Đã kết thúc phiên chia sẻ màn hình.";
-            });
-            await RefreshSupportRequestsAsync();
-        }
-        finally { IsBusy = false; }
+        await EndActiveSupportSessionAsync();
     }
 
     private async Task<bool> EnsureAuthenticatedEndpointAsync()

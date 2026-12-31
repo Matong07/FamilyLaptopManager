@@ -1,7 +1,7 @@
 <Window x:Class="FamilyLaptopManager.Client.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Family Laptop Manager — Client v1.4.2 (Windows 10)"
+        Title="Family Laptop Manager — Client v1.5.0 (Windows 10)"
         Icon="pack://application:,,,/Assets/app-icon.ico"
         Width="980"
         Height="730"
@@ -381,7 +381,7 @@
 
         <!-- Footer -->
         <DockPanel Grid.Row="3" Margin="2,12,2,0">
-            <TextBlock Text="Phiên bản 1.4.2 — Client (Minh bạch • Tone màu tùy ý • Theo dõi mở/tắt máy, app &amp; tải xuống • Khóa thoát bằng mật khẩu Admin)"
+            <TextBlock Text="Phiên bản 1.5.0 — Client (Minh bạch • Tone màu tùy ý • Điều khiển từ xa có chấp thuận • Khóa thoát bằng mật khẩu Admin)"
                        FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
             <Button Content="Làm mới IP Radmin VPN"
                     Command="{Binding RefreshNetworkCommand}"

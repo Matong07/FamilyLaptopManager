@@ -24,6 +24,64 @@ public sealed class SupportSessionsController(
     IAuditLogger auditLogger) : ControllerBase
 {
     /// <summary>
+    /// Admin chủ động gửi lời mời mở phiên hỗ trợ &amp; điều khiển từ xa (giống UltraViewer).
+    /// Trạng thái luôn là WaitingClientConsent — BẮT BUỘC người dùng Client bấm Chấp thuận mới được kích hoạt.
+    /// </summary>
+    [HttpPost("admin-invite")]
+    [Authorize(Policy = AuthConstants.PolicyAdminOnly)]
+    public async Task<ActionResult<ApiResponse<SupportRequestDto>>> AdminInviteSession(
+        [FromBody] AdminInitiateSupportRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var device = await dbContext.PairedDevices
+            .AsNoTracking()
+            .FirstOrDefaultAsync(d => d.Id == request.DeviceId && d.IsPaired && !d.IsRevoked, cancellationToken);
+        if (device is null)
+        {
+            return NotFound(ApiResponse<SupportRequestDto>.Fail("Không tìm thấy thiết bị Client đang ghép nối.", "DEVICE_NOT_FOUND"));
+        }
+
+        var subject = string.IsNullOrWhiteSpace(request.Subject)
+            ? "Hỗ trợ & điều khiển từ xa từ Admin"
+            : request.Subject.Trim();
+        var description = string.IsNullOrWhiteSpace(request.Description)
+            ? "Admin đề nghị mở phiên xem và điều khiển màn hình hỗ trợ (chỉ bắt đầu khi bạn bấm Chấp thuận)."
+            : request.Description.Trim();
+
+        var now = DateTimeOffset.UtcNow;
+        var entity = new Server.Models.SupportRequest
+        {
+            Id = Guid.NewGuid(),
+            DeviceId = device.Id,
+            Subject = subject.Length > 120 ? subject[..120] : subject,
+            Description = description.Length > 600 ? description[..600] : description,
+            Status = SupportRequestStatus.Acknowledged,
+            SessionState = SupportSessionState.WaitingClientConsent,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        };
+
+        dbContext.SupportRequests.Add(entity);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var dto = Map(entity);
+        await hubContext.Clients.All.SendAsync("SupportSessionUpdated", dto, cancellationToken);
+
+        await auditLogger.LogAsync(
+            AuditEventType.SupportSessionStarted,
+            AuditStatus.PendingConsent,
+            User.FindFirst(AuthConstants.ClaimDeviceName)?.Value ?? "Admin",
+            $"Admin gửi lời mời mở phiên hỗ trợ & điều khiển từ xa '{entity.Subject}' (chờ Client chấp thuận).",
+            deviceId: entity.DeviceId,
+            sourceIp: HttpContext.Connection.RemoteIpAddress?.ToString(),
+            cancellationToken: cancellationToken);
+
+        return Ok(ApiResponse<SupportRequestDto>.Ok(
+            dto,
+            "Đã gửi lời mời điều khiển từ xa sang máy Client. Đang chờ người dùng Client bấm Chấp thuận..."));
+    }
+
+    /// <summary>
     /// Admin đề nghị mở phiên hỗ trợ từ xa — trạng thái chuyển sang WaitingClientConsent.
     /// </summary>
     [HttpPost("{requestId:guid}/request-session")]

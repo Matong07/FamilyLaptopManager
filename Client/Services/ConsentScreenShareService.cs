@@ -17,7 +17,7 @@ namespace FamilyLaptopManager.Client.Services;
 public sealed class ConsentScreenShareService(ILogger<ConsentScreenShareService> logger) : IAsyncDisposable
 {
     private const int MaxWidthPx = 1280;
-    private const long JpegQuality = 60L;
+    private const long JpegQuality = 56L;
 
     private CancellationTokenSource? _cts;
     private Task? _captureTask;
@@ -47,7 +47,8 @@ public sealed class ConsentScreenShareService(ILogger<ConsentScreenShareService>
 
         _captureTask = Task.Run(async () =>
         {
-            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(600));
+            // ~220ms/khung (~4.5–5 FPS) mượt cho điều khiển chuột & bàn phím từ xa qua Radmin VPN
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(220));
             var consecutiveErrors = 0;
 
             while (!token.IsCancellationRequested)
@@ -133,6 +134,26 @@ public sealed class ConsentScreenShareService(ILogger<ConsentScreenShareService>
         using (var g = Graphics.FromImage(fullBmp))
         {
             g.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size);
+
+            // Vẽ con trỏ chuột hiện tại lên khung hình để Admin nhìn thấy chính xác vị trí chuột khi điều khiển
+            var cursorPos = Cursor.Position;
+            if (bounds.Contains(cursorPos))
+            {
+                var relX = cursorPos.X - bounds.X;
+                var relY = cursorPos.Y - bounds.Y;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                var pointer = new[]
+                {
+                    new Point(relX, relY),
+                    new Point(relX, relY + 18),
+                    new Point(relX + 5, relY + 13),
+                    new Point(relX + 12, relY + 13)
+                };
+                using var fill = new SolidBrush(Color.White);
+                using var outline = new Pen(Color.FromArgb(220, 38, 38), 1.8f);
+                g.FillPolygon(fill, pointer);
+                g.DrawPolygon(outline, pointer);
+            }
         }
 
         int targetW = bounds.Width;

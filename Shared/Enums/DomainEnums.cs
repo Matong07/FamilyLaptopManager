@@ -143,3 +143,21 @@ public enum RemoteActionType
     PauseScreenTimePolicy = 5,
     ExtendScreenTime = 6
 }
+
+/// <summary>
+/// Loại sự kiện chuột / bàn phím cho phiên điều khiển hỗ trợ từ xa (CHỈ chạy khi Client chấp thuận và SessionState == Active).
+/// </summary>
+public enum RemoteInputEventType
+{
+    MouseMove = 0,
+    LeftDown = 1,
+    LeftUp = 2,
+    LeftDoubleClick = 3,
+    RightDown = 4,
+    RightUp = 5,
+    MiddleDown = 6,
+    MiddleUp = 7,
+    MouseWheel = 8,
+    KeyDown = 9,
+    KeyUp = 10
+}

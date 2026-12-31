@@ -62,3 +62,24 @@ public sealed record PolicyUpdatedEventDto(
     PolicyType PolicyType,
     Guid DeviceId,
     DateTimeOffset UpdatedAtUtc);
+
+/// <summary>
+/// Lệnh điều khiển chuột/bàn phím từ xa gửi từ Admin sang Client.
+/// CHỈ được phép thực thi khi phiên hỗ trợ ở trạng thái Active (Client đã bấm Chấp thuận và hiện thanh chỉ báo đỏ).
+/// </summary>
+public sealed record RemoteInputCommandDto(
+    Guid SupportRequestId,
+    Guid TargetDeviceId,
+    RemoteInputEventType EventType,
+    double NormalizedX = 0,
+    double NormalizedY = 0,
+    int WheelDelta = 0,
+    ushort VirtualKeyCode = 0);
+
+/// <summary>
+/// Yêu cầu Admin chủ động gửi lời mời mở phiên hỗ trợ &amp; điều khiển từ xa (vẫn BẮT BUỘC Client chấp thuận).
+/// </summary>
+public sealed record AdminInitiateSupportRequestDto(
+    Guid DeviceId,
+    string Subject,
+    string? Description = null);

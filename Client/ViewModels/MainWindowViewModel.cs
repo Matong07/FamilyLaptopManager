@@ -47,6 +47,8 @@ public sealed class MainWindowViewModel : ObservableObject
 
     private Action<string, string>? _trayNotifier;
     private ActiveSupportBannerWindow? _activeBannerWindow;
+    private readonly HashSet<Guid> _promptedConsentRequestIds = [];
+    private Guid _cachedLocalDeviceId;
 
     private string _localVpnIp = "Chưa phát hiện";
     private string _radminStatusText = "Đang kiểm tra...";
@@ -332,6 +334,29 @@ public sealed class MainWindowViewModel : ObservableObject
         {
             _ = CacheExitPasswordHashAsync(policy);
         });
+
+        radmin.RegisterHubHandler<RemoteInputCommandDto>("RemoteInputReceived", input =>
+        {
+            HandleRemoteInputReceived(input);
+        });
+    }
+
+    private void HandleRemoteInputReceived(RemoteInputCommandDto input)
+    {
+        // Bảo vệ kép ở phía Client: CHỈ thực thi chuột/bàn phím khi đang chia sẻ Active + đúng phiên + có thanh cảnh báo đỏ!
+        if (!OperatingSystem.IsWindows()) return;
+        if (!_screenShareService.IsSharing || _screenShareService.ActiveSupportRequestId != input.SupportRequestId) return;
+        if (_activeBannerWindow is null) return;
+        if (_cachedLocalDeviceId != Guid.Empty && input.TargetDeviceId != _cachedLocalDeviceId) return;
+
+        try
+        {
+            ConsentedRemoteInputExecutor.Execute(input);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Lỗi thực thi lệnh điều khiển từ xa: {Error}", ex.Message);
+        }
     }
 
     private void WireScreenTimeEvents()
@@ -441,10 +466,27 @@ public sealed class MainWindowViewModel : ObservableObject
         if (support.SessionState == SupportSessionState.WaitingClientConsent)
         {
             RunOnUiThread(() =>
-                ActiveSupportIndicator = $"Admin đề nghị mở phiên hỗ trợ '{support.Subject}' — đang chờ bạn Chấp thuận hoặc Từ chối.");
+                ActiveSupportIndicator = $"Admin đề nghị mở phiên hỗ trợ & điều khiển '{support.Subject}' — đang chờ bạn Chấp thuận hoặc Từ chối.");
             _trayNotifier?.Invoke(
-                "Đề nghị hỗ trợ từ xa từ Admin",
-                $"Mở mục 'Thông báo & Hỗ trợ' để Chấp thuận hoặc Từ chối phiên '{support.Subject}'.");
+                "Đề nghị hỗ trợ & điều khiển từ xa",
+                $"Admin mời mở phiên '{support.Subject}'. Hãy bấm Chấp thuận hoặc Từ chối trên hộp thoại.");
+
+            // Tự động bật hộp thoại Chấp thuận / Từ chối rõ ràng ngay trên màn hình Client (giống UltraViewer)
+            if (_promptedConsentRequestIds.Add(support.Id))
+            {
+                bool? accepted = null;
+                RunOnUiThread(() =>
+                {
+                    var dlg = new SupportConsentDialog(support.Subject, support.Description);
+                    dlg.ShowDialog();
+                    accepted = dlg.Accepted;
+                });
+
+                if (accepted.HasValue)
+                {
+                    await SubmitSessionConsentAsync(support, accepted.Value);
+                }
+            }
         }
         else if (support.SessionState is SupportSessionState.EndedByAdmin
                  or SupportSessionState.EndedByClient
@@ -592,6 +634,7 @@ public sealed class MainWindowViewModel : ObservableObject
 
         if (localId.HasValue)
         {
+            _cachedLocalDeviceId = localId.Value;
             _screenTimeMonitor.Start(localId.Value, cachedPolicies?.ScreenTimePolicy);
             await ConnectLocalRealtimeAsync();
             await RefreshPortalDataAsync();
@@ -948,7 +991,7 @@ public sealed class MainWindowViewModel : ObservableObject
                 onEndRequested: () => _ = EndSupportSessionAsync(activeSession));
             _activeBannerWindow.Show();
 
-            ActiveSupportIndicator = $"● ĐANG CHIA SẺ MÀN HÌNH HỖ TRỢ: '{activeSession.Subject}' (Bấm 'Kết thúc phiên' bất kỳ lúc nào)";
+            ActiveSupportIndicator = $"● ĐANG CHIA SẺ & CHO PHÉP ADMIN ĐIỀU KHIỂN: '{activeSession.Subject}' (Bấm 'KẾT THÚC PHIÊN NGAY' bất kỳ lúc nào)";
         });
 
         _screenShareService.StartConsentedSharing(
