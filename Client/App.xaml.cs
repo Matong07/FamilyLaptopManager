@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Windows;
@@ -65,6 +66,7 @@ public partial class App : System.Windows.Application
             }
 
             StartSingleInstanceActivationListener();
+            EnsureLocalServerRunningInBackground();
 
             var environment = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Production";
             var configuration = new ConfigurationBuilder()
@@ -172,6 +174,37 @@ public partial class App : System.Windows.Application
                 MessageBoxImage.Error);
             _isExplicitExit = true;
             Shutdown(1);
+        }
+    }
+
+    private static void EnsureLocalServerRunningInBackground()
+    {
+        try
+        {
+            if (Process.GetProcessesByName("FamilyLaptopManager.Server").Length > 0)
+            {
+                return;
+            }
+
+            var startScript = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "start-client.ps1"));
+            var dpapiPass = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "certs", "tls_pass.dpapi"));
+            if (!File.Exists(startScript) || !File.Exists(dpapiPass))
+            {
+                return;
+            }
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = $"-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"{startScript}\" -ServerOnly",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden
+            });
+        }
+        catch
+        {
+            // Bỏ qua an toàn nếu đang chạy ở môi trường phát triển không có certs cục bộ.
         }
     }
 

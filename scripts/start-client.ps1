@@ -2,12 +2,15 @@
 .SYNOPSIS
 Khởi chạy Family Laptop Manager Server và Client trên laptop Windows 10.
 - Giải mã mật khẩu chứng thư TLS từ tệp DPAPI cục bộ và chỉ truyền qua biến môi trường của tiến trình con.
-- Nếu Server đã chạy (trừ khi truyền -RestartServer), không ngắt kết nối hiện tại.
-- Luôn gọi Client.exe: nếu Client chưa chạy sẽ khởi động mới; nếu đang thu gọn ở System Tray sẽ tự bật cửa sổ lên tiền cảnh.
+- Mặc định chạy Server ở chế độ nền (-WindowStyle Hidden) để KHÔNG hiện cửa sổ terminal đen dễ bấm nhầm tắt
+  (ứng dụng Client vẫn luôn hiển thị minh bạch trên thanh System Tray và ghi log tại Server\logs\).
+- Nếu muốn mở cửa sổ console Server để gỡ lỗi, truyền thêm tham số -ShowServerConsole.
 #>
 param(
     [string]$InstallDir = "",
-    [switch]$RestartServer
+    [switch]$RestartServer,
+    [switch]$ServerOnly,
+    [switch]$ShowServerConsole
 )
 
 $ErrorActionPreference = "Stop"
@@ -63,13 +66,16 @@ if ($RestartServer -or (-not $serverRunning)) {
         Start-Sleep -Seconds 1
     }
 
+    $serverWindowStyle = if ($ShowServerConsole) { "Normal" } else { "Hidden" }
     $env:FLM_TLS_CERT_PASSWORD = $plainPass
-    Start-Process -FilePath $serverExe -WorkingDirectory (Split-Path -Parent $serverExe)
+    Start-Process -FilePath $serverExe -WorkingDirectory (Split-Path -Parent $serverExe) -WindowStyle $serverWindowStyle
     Remove-Item Env:FLM_TLS_CERT_PASSWORD -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 2
 }
 
-# Luôn gọi Client.exe: bản v1.3.1+ sẽ tự đánh thức cửa sổ đang ẩn ở System Tray lên tiền cảnh.
-Start-Process -FilePath $clientExe -WorkingDirectory (Split-Path -Parent $clientExe)
+if (-not $ServerOnly) {
+    # Luôn gọi Client.exe: bản v1.3.1+ sẽ tự đánh thức cửa sổ đang ẩn ở System Tray lên tiền cảnh.
+    Start-Process -FilePath $clientExe -WorkingDirectory (Split-Path -Parent $clientExe)
+}
 
-Write-Host "Family Laptop Manager Server & Client đã sẵn sàng!" -ForegroundColor Green
+Write-Host "Family Laptop Manager Server (chạy nền) & Client đã sẵn sàng!" -ForegroundColor Green
